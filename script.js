@@ -1,165 +1,155 @@
-/* =========================
-   LUMERIA - GAME LOGIC
-========================= */
+/* ==========================================================================
+   LUMERIA - SCRIPT (상용 퍼즐 UX: 핀포인트 소환 + 비행 파티클 + 피버 타임)
+   ========================================================================== */
 
-// ★ 단일 난이도 변수 (과제 난이도 검증용: 이 값만 변경하면 전체 도전 기회/난이도가 즉시 반영됨)
+const STORAGE_KEY = "lumeria_save_v3";
 const MAX_TURNS = 15;
 
-// Rule 7번 기준 localStorage 키
-const STORAGE_KEY = "lumeria-save";
+const GEM_TYPES = [
+  { id: "pearl_obj", name: "진주",   img: "assets/item_pearl_obj.png" },
+  { id: "coral",     name: "산호",   img: "assets/item_coral.png" },
+  { id: "fountain",  name: "조개",   img: "assets/item_fountain.png" },
+  { id: "crystal",   name: "수정",   img: "assets/item_crystal.png" },
+  { id: "jellyfish", name: "해파리", img: "assets/item_jellyfish.png" },
+  { id: "flower",    name: "바다꽃", img: "assets/item_flower.png" }
+];
 
-// 3개 탐험 지역 메타 정보
 const AREAS = [
-  {
-    id: 1,
-    code: "AREA 01",
-    name: "산호의 해변",
-    subtitle: "왕국의 입구",
-    difficulty: "쉬움",
-    diffClass: "easy",
-    description: "기본적인 해양 지식을 활용하는 첫 번째 탐험 지역입니다.",
-    levels: [1, 2, 3],
-    bonusPearls: 10
-  },
-  {
-    id: 2,
-    code: "AREA 02",
-    name: "별빛 해파리 숲",
-    subtitle: "왕국의 거리",
-    difficulty: "보통",
-    diffClass: "normal",
-    description: "해양 지식의 비교와 응용이 필요한 두 번째 탐험 지역입니다.",
-    levels: [4, 5, 6, 7],
-    bonusPearls: 10
-  },
-  {
-    id: 3,
-    code: "AREA 03",
-    name: "심해의 유적",
-    subtitle: "왕국의 궁전",
-    difficulty: "어려움",
-    diffClass: "hard",
-    description: "앞선 지식을 바탕으로 판단해야 하는 마지막 심화 탐험입니다.",
-    levels: [8, 9, 10],
-    bonusPearls: 20
-  }
+  { id: 1, code: "AREA 01", name: "산호의 해변",      difficulty: "쉬움",   diffClass: "easy",   levels: [1, 2, 3],     rule: "4연결 ⚡ · 5연결 💣" },
+  { id: 2, code: "AREA 02", name: "진주빛 거리",      difficulty: "보통",   diffClass: "normal", levels: [4, 5, 6],     rule: "7×7 보드 · 공백 주의" },
+  { id: 3, code: "AREA 03", name: "깊은 바다의 성역", difficulty: "어려움", diffClass: "hard",   levels: [7, 8, 9, 10], rule: "8×8 보드 · ❄️ 얼음 해제" }
 ];
 
-// 총 10개 퍼즐 (정답 10개×10 + 지역 보너스 40 = 총 140 진주)
-const PUZZLES = [
-  // AREA 01 (Lv.1~3: 쉬움)
-  {
-    level: 1,
-    areaId: 1,
-    question: "바닷속에서 물고기들이 숨을 쉴 때 사용하는 기관은 무엇일까요?",
-    options: ["아가미", "폐", "지느러미", "비늘"],
-    answer: 0
-  },
-  {
-    level: 2,
-    areaId: 1,
-    question: "바닷물이 짠 맛을 내는 주된 이유는 무엇이 녹아 있기 때문일까요?",
-    options: ["설탕", "소금(염분)", "산소", "모래"],
-    answer: 1
-  },
-  {
-    level: 3,
-    areaId: 1,
-    question: "바다 생물들의 보금자리가 되며 식물처럼 보이지만 실제로는 동물인 것은?",
-    options: ["미역", "다시마", "산호", "김"],
-    answer: 2
-  },
-  // AREA 02 (Lv.4~7: 보통)
-  {
-    level: 4,
-    areaId: 2,
-    question: "몸이 투명하고 촉수를 가지며, 어두운 바다에서 스스로 빛을 내기도 하는 생물은?",
-    options: ["해파리", "성게", "불가사리", "소라"],
-    answer: 0
-  },
-  {
-    level: 5,
-    areaId: 2,
-    question: "달과 태양의 인력 때문에 바닷물이 주기적으로 들어오고 나가는 현상은?",
-    options: ["해류", "조수(밀물과 썰물)", "해일", "수증기"],
-    answer: 1
-  },
-  {
-    level: 6,
-    areaId: 2,
-    question: "어류가 아니라 포유류이기 때문에 물 위로 올라와 숨을 쉬어야 하는 바다 생물은?",
-    options: ["상어", "참치", "돌고래", "가오리"],
-    answer: 2
-  },
-  {
-    level: 7,
-    areaId: 2,
-    question: "조개 안에 모래 같은 이물질이 들어왔을 때, 이를 감싸며 만들어지는 보석은?",
-    options: ["호박", "진주", "수정", "옥"],
-    answer: 1
-  },
-  // AREA 03 (Lv.8~10: 어려움)
-  {
-    level: 8,
-    areaId: 3,
-    question: "햇빛이 거의 닿지 않는 깊은 바다(심해)로 내려갈수록 일어나는 변화로 옳은 것은?",
-    options: ["수압이 높아지고 수온이 낮아진다", "수압이 낮아지고 수온이 높아진다", "햇빛이 더 강해진다", "염분이 완전히 사라진다"],
-    answer: 0
-  },
-  {
-    level: 9,
-    areaId: 3,
-    question: "심해 생물들이 먹이를 유인하거나 짝을 찾기 위해 스스로 빛을 내는 현상은?",
-    options: ["광합성", "생물 발광", "증발 작용", "적조 현상"],
-    answer: 1
-  },
-  {
-    level: 10,
-    areaId: 3,
-    question: "산호초가 파괴되면 바다 생태계에 미치는 가장 큰 영향은 무엇일까요?",
-    options: ["바닷물의 소금이 사라진다", "파도가 완전히 멈춘다", "수많은 해양 생물의 서식지와 먹이 사슬이 무너진다", "달의 인력이 약해진다"],
-    answer: 2
-  }
+const STAGE_CONFIGS = [
+  { level: 1,  areaId: 1, size: 6, gemCount: 4, moves: 16, targetScore: 300,  collectType: "pearl_obj", collectTarget: 6,  rewardPearls: 25,  voids: [], frozen: [] },
+  { level: 2,  areaId: 1, size: 6, gemCount: 5, moves: 15, targetScore: 450,  collectType: "coral",     collectTarget: 8,  rewardPearls: 30,  voids: [], frozen: [] },
+  { level: 3,  areaId: 1, size: 6, gemCount: 5, moves: 14, targetScore: 600,  collectType: "fountain",  collectTarget: 9,  rewardPearls: 35,  voids: [], frozen: [] },
+  { level: 4,  areaId: 2, size: 7, gemCount: 5, moves: 16, targetScore: 800,  collectType: "crystal",   collectTarget: 10, rewardPearls: 45,  voids: [[3, 3]], frozen: [] },
+  { level: 5,  areaId: 2, size: 7, gemCount: 5, moves: 15, targetScore: 1000, collectType: "jellyfish", collectTarget: 12, rewardPearls: 50,  voids: [[2, 2], [4, 4]], frozen: [] },
+  { level: 6,  areaId: 2, size: 7, gemCount: 6, moves: 15, targetScore: 1250, collectType: "flower",    collectTarget: 14, rewardPearls: 60,  voids: [[1, 3], [5, 3]], frozen: [] },
+  { level: 7,  areaId: 3, size: 8, gemCount: 6, moves: 17, targetScore: 1500, collectType: "pearl_obj", collectTarget: 15, rewardPearls: 70,  voids: [[3, 3], [4, 4]], frozen: [[2, 3], [5, 4]] },
+  { level: 8,  areaId: 3, size: 8, gemCount: 6, moves: 16, targetScore: 1800, collectType: "coral",     collectTarget: 16, rewardPearls: 80,  voids: [[3, 4], [4, 3]], frozen: [[2, 2], [2, 5], [5, 2], [5, 5]] },
+  { level: 9,  areaId: 3, size: 8, gemCount: 6, moves: 16, targetScore: 2100, collectType: "crystal",   collectTarget: 18, rewardPearls: 95,  voids: [[0, 0], [0, 7], [7, 0], [7, 7]], frozen: [[3, 3], [3, 4], [4, 3], [4, 4]] },
+  { level: 10, areaId: 3, size: 8, gemCount: 6, moves: 16, targetScore: 2500, collectType: "flower",    collectTarget: 20, rewardPearls: 110, voids: [[2, 2], [2, 5], [5, 2], [5, 5]], frozen: [[3, 2], [3, 5], [4, 2], [4, 5]] }
 ];
 
-// 총 6개 꾸미기 아이템 (총 구매 비용 130 진주)
-const SHOP_ITEMS = [
-  { id: "coral", name: "빛나는 산호", price: 10, zone: "산호 정원", slotId: "slot-coral" },
-  { id: "jellyfish", name: "해파리 조명", price: 20, zone: "별빛 거리", slotId: "slot-jellyfish" },
-  { id: "pearl_obj", name: "진주 오브제", price: 20, zone: "진주 광장", slotId: "slot-pearl-obj" },
-  { id: "flower", name: "바다꽃", price: 25, zone: "산호 정원", slotId: "slot-flower" },
-  { id: "crystal", name: "별빛 수정", price: 25, zone: "별빛 거리", slotId: "slot-crystal" },
-  { id: "fountain", name: "조개 분수", price: 30, zone: "진주 광장", slotId: "slot-fountain" }
-];
+const DECOR_ITEMS = {
+  coral:     { id: "coral",     name: "빛나는 산호", cost: 25,  buffText: "+1 이동",      story: "산호 정원에 무지갯빛 산호가 피어나 바다의 숨결을 깨웁니다." },
+  flower:    { id: "flower",    name: "바다꽃",      cost: 45,  buffText: "점수 +15%",    story: "바다꽃의 영롱한 꽃가루가 보석의 에너지를 증폭시킵니다." },
+  jellyfish: { id: "jellyfish", name: "해파리 조명", cost: 70,  buffText: "시작 시 ⚡1",   story: "별빛 거리를 밝히는 해파리 조명이 탐험 시작부터 파도를 일으킵니다." },
+  crystal:   { id: "crystal",   name: "별빛 수정",   cost: 100, buffText: "+1 이동",      story: "별빛 수정의 맑은 공명이 탐험가에게 여유로운 발걸음을 선물합니다." },
+  pearl_obj: { id: "pearl_obj", name: "진주 오브제", cost: 140, buffText: "점수 +20%",    story: "진주 광장 중앙의 거대한 진주가 왕국의 고대 마력을 되살립니다." },
+  fountain:  { id: "fountain",  name: "조개 분수",   cost: 180, buffText: "시작 시 💣1",   story: "왕실 조개 분수가 뿜어내는 황금 물방울이 강력한 폭탄 진주를 빚어냅니다." }
+};
 
-function createDefaultState() {
-  return {
-    level: 1,               // 현재 진행 레벨 (1 ~ 10, 11이면 전체 완료)
-    coins: 0,               // 현재 보유 진주
-    completedLevels: [],    // 완료한 레벨 목록
-    completedAreas: [],     // 완료한 지역 목록
-    purchasedItems: [],     // 구매한 장식 목록
-    endingCompleted: false, // 최종 엔딩 완료 여부
-    turnsUsed: 0,           // 사용한 도전 기회
-    muted: false            // 음소거 여부
-  };
-}
+const defaultState = {
+  level: 1,
+  coins: 0,
+  turnsLeft: MAX_TURNS,
+  ownedDecor: [],
+  completedLevels: [],
+  soundOn: true
+};
 
-let state = createDefaultState();
-let isLocked = false; // 중복 판정 및 연타 방지 락
+let state = loadState();
+let board = [];
+let currentBoardSize = 6;
+let selectedCell = null;
+let dragStart = null;
+let isLocked = false;
 let isPaused = false;
-let audioCtx = null;
+let hintTimer = null;
 
-// DOM 요소 캐싱
+let stageState = {
+  movesLeft: 16,
+  score: 0,
+  collected: 0,
+  cleared: false
+};
+
+/* ==========================================================================
+   DOM 요소 참조
+   ========================================================================== */
 const el = {
+  btnGoExplore: document.getElementById("btn-go-explore"),
+  exploreCtaLabel: document.getElementById("explore-cta-label"),
+  btnRestartLevel1: document.getElementById("btn-restart-level-1"),
+
   startScreen: document.getElementById("start-screen"),
   gameScreen: document.getElementById("game-screen"),
   endingScreen: document.getElementById("ending-screen"),
+
   startButton: document.getElementById("start-button"),
   startButtonLabel: document.getElementById("start-button-label"),
-  startWelcomeNote: document.getElementById("start-welcome-note"),
   guideButton: document.getElementById("guide-button"),
   hintButton: document.getElementById("hint-button"),
+
+  areaBadge: document.getElementById("area-badge"),
+  levelDisplay: document.getElementById("level"),
+  turnsLeftDisplay: document.getElementById("turns-left"),
+  coinsDisplay: document.getElementById("coins"),
+
+  pauseButton: document.getElementById("pause-button"),
+  muteButton: document.getElementById("mute-button"),
+  restartButton: document.getElementById("restart-button"),
+  statusBanner: document.getElementById("status-banner"),
+
+  kingdomView: document.getElementById("kingdom-view"),
+  puzzleView: document.getElementById("puzzle-view"),
+
+  kingdomStage: document.getElementById("kingdom-stage"),
+  restorationStatus: document.getElementById("restoration-status"),
+  dotArea1: document.getElementById("dot-area-1"),
+  dotArea2: document.getElementById("dot-area-2"),
+  dotArea3: document.getElementById("dot-area-3"),
+  passiveBuffText: document.getElementById("passive-buff-text"),
+  ownedCount: document.getElementById("owned-count"),
+  btnGoExplore: document.getElementById("btn-go-explore"),
+  exploreCtaLabel: document.getElementById("explore-cta-label"),
+
+  shopDrawer: document.getElementById("shop-drawer"),
+  shopList: document.getElementById("shop-list"),
+  btnToggleShop: document.getElementById("btn-toggle-shop"),
+  btnCloseShop: document.getElementById("btn-close-shop"),
+  shopAffordBadge: document.getElementById("shop-afford-badge"),
+
+  btnBackKingdom: document.getElementById("btn-back-kingdom"),
+  questionNumber: document.getElementById("question-number"),
+  difficultyChip: document.getElementById("difficulty-chip"),
+  stageTitle: document.getElementById("stage-title"),
+  stageDescription: document.getElementById("stage-description"),
+
+  matchMoves: document.getElementById("match-moves"),
+  movesEmblem: document.getElementById("moves-emblem"),
+  matchScore: document.getElementById("match-score"),
+  matchTargetScore: document.getElementById("match-target-score"),
+  matchCollectBox: document.getElementById("match-collect-box"),
+  collectTargetImg: document.getElementById("collect-target-img"),
+  matchCollectLabel: document.getElementById("match-collect-label"),
+  matchCollectValue: document.getElementById("match-collect-value"),
+  matchProgressFill: document.getElementById("match-progress-fill"),
+  star1: document.getElementById("star-1"),
+  star2: document.getElementById("star-2"),
+  star3: document.getElementById("star-3"),
+
+  puzzleArea: document.getElementById("puzzle-area"),
+  beamLayer: document.getElementById("beam-layer"),
+  matchBoard: document.getElementById("match-board"),
+  readyStartBanner: document.getElementById("ready-start-banner"),
+  readyStartText: document.getElementById("ready-start-text"),
+  readyGimmickTip: document.getElementById("ready-gimmick-tip"),
+
+  feedback: document.getElementById("feedback"),
+  postAnswerActions: document.getElementById("post-answer-actions"),
+  btnReturnKingdomAfter: document.getElementById("btn-return-kingdom-after"),
+  btnNextPuzzle: document.getElementById("btn-next-puzzle"),
+  nextPuzzleLabel: document.getElementById("next-puzzle-label"),
+
+  endingPearls: document.getElementById("ending-pearls"),
+  endingDecor: document.getElementById("ending-decor"),
+  endingTurns: document.getElementById("ending-turns"),
+  endingBackKingdom: document.getElementById("ending-back-kingdom"),
+  endingRestart: document.getElementById("ending-restart"),
 
   guideModal: document.getElementById("guide-modal"),
   modalEyebrow: document.getElementById("modal-eyebrow"),
@@ -168,622 +158,1216 @@ const el = {
   modalContent: document.getElementById("modal-content"),
 
   pauseModal: document.getElementById("pause-modal"),
-  failModal: document.getElementById("fail-modal"),
-  resetModal: document.getElementById("reset-modal"),
-
-  level: document.getElementById("level"),
-  turnsLeft: document.getElementById("turns-left"),
-  coins: document.getElementById("coins"),
-  decorationCoins: document.getElementById("decoration-coins"),
-  areaBadge: document.getElementById("area-badge"),
-  statusBanner: document.getElementById("status-banner"),
-
-  // 단독 화면 뷰
-  kingdomView: document.getElementById("kingdom-view"),
-  puzzleView: document.getElementById("puzzle-view"),
-
-  restorationStatus: document.getElementById("restoration-status"),
-  kingdomStage: document.getElementById("kingdom-stage"),
-  ownedCount: document.getElementById("owned-count"),
-  dotArea1: document.getElementById("dot-area-1"),
-  dotArea2: document.getElementById("dot-area-2"),
-  dotArea3: document.getElementById("dot-area-3"),
-
-  btnGoExplore: document.getElementById("btn-go-explore"),
-  exploreCtaLabel: document.getElementById("explore-cta-label"),
-  btnToggleShop: document.getElementById("btn-toggle-shop"),
-  shopDrawer: document.getElementById("shop-drawer"),
-  shopBadge: document.getElementById("shop-badge"),
-  shopList: document.getElementById("shop-list"),
-
-  btnBackKingdom: document.getElementById("btn-back-kingdom"),
-  difficultyChip: document.getElementById("difficulty-chip"),
-  levelProgressText: document.getElementById("level-progress-text"),
-  stageTitle: document.getElementById("stage-title"),
-  stageDescription: document.getElementById("stage-description"),
-  questionNumber: document.getElementById("question-number"),
-  question: document.getElementById("question"),
-  answerButtons: document.getElementById("answer-buttons"),
-  feedback: document.getElementById("feedback"),
-
-  postAnswerActions: document.getElementById("post-answer-actions"),
-  btnReturnKingdomAfter: document.getElementById("btn-return-kingdom-after"),
-  btnNextPuzzle: document.getElementById("btn-next-puzzle"),
-  nextPuzzleLabel: document.getElementById("next-puzzle-label"),
-
-  pauseButton: document.getElementById("pause-button"),
   resumeButton: document.getElementById("resume-button"),
-  muteButton: document.getElementById("mute-button"),
-  restartButton: document.getElementById("restart-button"),
-  cancelReset: document.getElementById("cancel-reset"),
-  confirmReset: document.getElementById("confirm-reset"),
+  pauseKingdomButton: document.getElementById("pause-kingdom-button"),
+
+  failModal: document.getElementById("fail-modal"),
   failRetryButton: document.getElementById("fail-retry-button"),
 
-  endingPearls: document.getElementById("ending-pearls"),
-  endingDecor: document.getElementById("ending-decor"),
-  endingTurns: document.getElementById("ending-turns"),
-  endingBackKingdom: document.getElementById("ending-back-kingdom"),
-  endingRestart: document.getElementById("ending-restart")
+  resetModal: document.getElementById("reset-modal"),
+  cancelReset: document.getElementById("cancel-reset"),
+  confirmReset: document.getElementById("confirm-reset")
 };
 
-/* =========================
-   효과음 (Web Audio API)
-========================= */
-
-function playTone(freq, duration = 0.14, type = "sine", volume = 0.08, delay = 0) {
-  if (state.muted) return;
+/* ==========================================================================
+   유틸리티 & 패시브 버프 계산 & 효과음
+   ========================================================================== */
+function loadState() {
   try {
-    const AudioContextClass = window.AudioContext || window.webkitAudioContext;
-    if (!AudioContextClass) return;
-    if (!audioCtx) audioCtx = new AudioContextClass();
-    if (audioCtx.state === "suspended") audioCtx.resume();
-
-    const now = audioCtx.currentTime + delay;
-    const osc = audioCtx.createOscillator();
-    const gain = audioCtx.createGain();
-
-    osc.type = type;
-    osc.frequency.setValueAtTime(freq, now);
-
-    gain.gain.setValueAtTime(0.001, now);
-    gain.gain.exponentialRampToValueAtTime(volume, now + 0.02);
-    gain.gain.exponentialRampToValueAtTime(0.0001, now + duration);
-
-    osc.connect(gain);
-    gain.connect(audioCtx.destination);
-    osc.start(now);
-    osc.stop(now + duration + 0.02);
-  } catch (_) {
-    // 오디오 초기화 실패 시 조용히 무시
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if (!raw) return { ...defaultState };
+    return { ...defaultState, ...JSON.parse(raw) };
+  } catch {
+    return { ...defaultState };
   }
 }
-
-const SFX = {
-  click() { playTone(520, 0.08, "sine", 0.05); },
-  correct() {
-    playTone(587.33, 0.14, "triangle", 0.08, 0);
-    playTone(880, 0.22, "sine", 0.09, 0.1);
-  },
-  wrong() {
-    playTone(240, 0.18, "sawtooth", 0.05, 0);
-    playTone(190, 0.22, "sawtooth", 0.04, 0.12);
-  },
-  restore() {
-    playTone(523.25, 0.18, "sine", 0.08, 0);
-    playTone(659.25, 0.18, "sine", 0.08, 0.12);
-    playTone(783.99, 0.22, "sine", 0.09, 0.24);
-    playTone(1046.5, 0.35, "triangle", 0.09, 0.36);
-  },
-  buy() {
-    playTone(740, 0.12, "triangle", 0.07, 0);
-    playTone(987.77, 0.2, "sine", 0.08, 0.09);
-  }
-};
-
-/* =========================
-   저장 및 손상 데이터 복구
-========================= */
 
 function saveState() {
   try {
     localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
-  } catch (_) {
-    // 저장 공간 부족 등 예외 시 무시
+  } catch {
+    // 무시
   }
 }
 
-function loadState() {
+function sleep(ms) {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+function getActiveBuffs() {
+  const owned = new Set(state.ownedDecor);
+  let bonusMoves = 0;
+  let scoreMult = 1.0;
+  let startLine = owned.has("jellyfish");
+  let startBomb = owned.has("fountain");
+
+  if (owned.has("coral")) bonusMoves += 1;
+  if (owned.has("crystal")) bonusMoves += 1;
+  if (owned.has("flower")) scoreMult += 0.15;
+  if (owned.has("pearl_obj")) scoreMult += 0.20;
+
+  return { bonusMoves, scoreMult, startLine, startBomb };
+}
+
+let audioCtx = null;
+function playTone(freq, duration = 0.14, type = "sine", volume = 0.06) {
+  if (!state.soundOn) return;
   try {
-    const raw = localStorage.getItem(STORAGE_KEY);
-    if (!raw) return;
-
-    const parsed = JSON.parse(raw);
-    if (!parsed || typeof parsed !== "object") throw new Error("Invalid format");
-
-    const validItemIds = new Set(SHOP_ITEMS.map((item) => item.id));
-    const safePurchased = Array.isArray(parsed.purchasedItems)
-      ? [...new Set(parsed.purchasedItems.filter((id) => validItemIds.has(id)))]
-      : [];
-
-    const safeLevels = Array.isArray(parsed.completedLevels)
-      ? [...new Set(parsed.completedLevels.filter((n) => Number.isInteger(n) && n >= 1 && n <= 10))]
-      : [];
-
-    const safeAreas = Array.isArray(parsed.completedAreas)
-      ? [...new Set(parsed.completedAreas.filter((n) => Number.isInteger(n) && n >= 1 && n <= 3))]
-      : [];
-
-    const level = Number.isInteger(parsed.level) && parsed.level >= 1 && parsed.level <= 11
-      ? parsed.level : 1;
-    const coins = Number.isInteger(parsed.coins) && parsed.coins >= 0 && parsed.coins <= 999
-      ? parsed.coins : 0;
-    const turnsUsed = Number.isInteger(parsed.turnsUsed) && parsed.turnsUsed >= 0 && parsed.turnsUsed <= MAX_TURNS
-      ? parsed.turnsUsed : 0;
-
-    state = {
-      level,
-      coins,
-      completedLevels: safeLevels,
-      completedAreas: safeAreas,
-      purchasedItems: safePurchased,
-      endingCompleted: Boolean(parsed.endingCompleted),
-      turnsUsed,
-      muted: Boolean(parsed.muted)
-    };
-  } catch (_) {
-    state = createDefaultState();
-    saveState();
+    if (!audioCtx) {
+      const Ctx = window.AudioContext || window.webkitAudioContext;
+      audioCtx = new Ctx();
+    }
+    if (audioCtx.state === "suspended") audioCtx.resume();
+    const osc = audioCtx.createOscillator();
+    const gain = audioCtx.createGain();
+    osc.type = type;
+    osc.frequency.setValueAtTime(freq, audioCtx.currentTime);
+    gain.gain.setValueAtTime(volume, audioCtx.currentTime);
+    gain.gain.exponentialRampToValueAtTime(0.0001, audioCtx.currentTime + duration);
+    osc.connect(gain);
+    gain.connect(audioCtx.destination);
+    osc.start();
+    osc.stop(audioCtx.currentTime + duration);
+  } catch {
+    // 무시
   }
 }
 
-/* =========================
-   화면 뷰 전환 (왕국 단독 / 퍼즐 단독)
-========================= */
-
-function showKingdomView() {
-  el.puzzleView.classList.add("hidden");
-  el.postAnswerActions.classList.add("hidden");
-  el.kingdomView.classList.remove("hidden");
-  renderKingdom();
-  renderHeader();
-  renderShop();
-}
-
-function showPuzzleView() {
-  if (state.level > 10) {
-    state.endingCompleted = true;
-    saveState();
-    openEndingScreen();
-    return;
-  }
-  el.kingdomView.classList.add("hidden");
-  el.puzzleView.classList.remove("hidden");
-  renderPuzzle();
-}
-
-/* =========================
-   UI 렌더링
-========================= */
-
-function showBanner(message) {
-  el.statusBanner.textContent = message;
+function setBanner(text) {
+  if (el.statusBanner) el.statusBanner.textContent = text;
 }
 
 function getCurrentArea() {
-  if (state.level <= 3) return AREAS[0];
-  if (state.level <= 7) return AREAS[1];
-  return AREAS[2];
+  return AREAS.find((a) => a.levels.includes(state.level)) || AREAS[AREAS.length - 1];
 }
 
-function renderKingdom() {
-  const stage = state.completedAreas.length;
-  el.kingdomStage.className = `kingdom-stage stage-${stage}`;
+function getRestoredStageCount() {
+  let count = 0;
+  if ([1, 2, 3].every((lvl) => state.completedLevels.includes(lvl))) count++;
+  if ([4, 5, 6].every((lvl) => state.completedLevels.includes(lvl))) count++;
+  if ([7, 8, 9, 10].every((lvl) => state.completedLevels.includes(lvl))) count++;
+  return count;
+}
 
-  const statusTexts = [
-    "빛을 잃고 어두워진 왕국 (복원 0/3)",
-    "왕국 입구와 산호 정원에 빛이 돌아왔어요 (복원 1/3)",
-    "별빛 거리의 조명이 환하게 켜졌어요 (복원 2/3)",
-    "진주의 궁전과 빛의 진주가 모두 깨어났어요! (복원 3/3)"
-  ];
-  el.restorationStatus.textContent = statusTexts[stage] || statusTexts[0];
+/* ==========================================================================
+   화면 전환
+   ========================================================================== */
+function showScreen(screenName) {
+  el.startScreen.classList.add("hidden");
+  el.gameScreen.classList.add("hidden");
+  el.endingScreen.classList.add("hidden");
 
-  el.dotArea1.classList.toggle("lit", state.completedAreas.includes(1));
-  el.dotArea2.classList.toggle("lit", state.completedAreas.includes(2));
-  el.dotArea3.classList.toggle("lit", state.completedAreas.includes(3));
-
-  SHOP_ITEMS.forEach((item) => {
-    const slot = document.getElementById(item.slotId);
-    if (slot) {
-      slot.classList.toggle("owned", state.purchasedItems.includes(item.id));
-    }
-  });
-
-  el.ownedCount.textContent = state.purchasedItems.length;
-
-  // 왕국 메인 버튼 문구 갱신
-  if (state.level > 10) {
-    el.exploreCtaLabel.textContent = "✦ 최종 엔딩 보기";
-  } else {
-    el.exploreCtaLabel.textContent = `🧭 탐험하기 (LEVEL ${state.level})`;
+  if (screenName === "start") {
+    clearAutoHint();
+    el.startScreen.classList.remove("hidden");
+  } else if (screenName === "game") {
+    el.gameScreen.classList.remove("hidden");
+    updateHeaderUI();
+  } else if (screenName === "ending") {
+    clearAutoHint();
+    el.endingPearls.textContent = `${state.coins} 진주`;
+    el.endingDecor.textContent = `${state.ownedDecor.length} / 6`;
+    el.endingTurns.textContent = `${state.turnsLeft} / ${MAX_TURNS}`;
+    el.endingScreen.classList.remove("hidden");
   }
 }
 
-function renderHeader() {
-  const area = getCurrentArea();
-  el.areaBadge.textContent = `${area.code} · ${area.name}`;
-  el.level.textContent = Math.min(state.level, 10);
-  el.turnsLeft.textContent = Math.max(0, MAX_TURNS - state.turnsUsed);
-  el.coins.textContent = state.coins;
-  el.decorationCoins.textContent = state.coins;
-
-  const canBuyAny = SHOP_ITEMS.some(
-    (item) => !state.purchasedItems.includes(item.id) && state.coins >= item.price
-  );
-  el.shopBadge.classList.toggle("hidden", !canBuyAny);
-
-  el.muteButton.textContent = state.muted ? "🔇 음소거" : "🔊 소리 켬";
-  el.muteButton.setAttribute("aria-pressed", String(state.muted));
-  el.muteButton.classList.toggle("active", state.muted);
+function switchView(viewName) {
+  if (viewName === "kingdom") {
+    clearAutoHint();
+    el.gameScreen.classList.remove("in-puzzle");
+    el.puzzleView.classList.add("hidden");
+    el.kingdomView.classList.remove("hidden");
+    updateKingdomUI();
+  } else if (viewName === "puzzle") {
+    if (el.shopDrawer) el.shopDrawer.classList.add("hidden");
+    el.gameScreen.classList.add("in-puzzle");
+    el.kingdomView.classList.add("hidden");
+    el.puzzleView.classList.remove("hidden");
+    initMatchStage();
+  }
 }
 
-function renderPuzzle() {
+/* ==========================================================================
+   헤더 & 해저 왕국 꾸미기 UI 업데이트
+   ========================================================================== */
+function updateHeaderUI() {
+  const area = getCurrentArea();
+  el.areaBadge.textContent = `${area.code} · ${area.name}`;
+  el.levelDisplay.textContent = state.level;
+  el.turnsLeftDisplay.textContent = state.turnsLeft;
+  el.coinsDisplay.textContent = state.coins;
+  el.muteButton.textContent = state.soundOn ? "🔊 소리 켬" : "🔇 소리 끔";
+  el.muteButton.setAttribute("aria-pressed", String(!state.soundOn));
+}
+
+function renderShopDrawer() {
+  if (!el.shopList) return;
+  el.shopList.innerHTML = "";
+  let canAffordAny = false;
+
+  Object.values(DECOR_ITEMS).forEach((item) => {
+    const owned = state.ownedDecor.includes(item.id);
+    const affordable = !owned && state.coins >= item.cost;
+    if (affordable) canAffordAny = true;
+
+    const gemImg = GEM_TYPES.find((g) => g.id === item.id)?.img || "assets/item_pearl_obj.png";
+    const card = document.createElement("div");
+    card.className = `shop-item ${owned ? "owned" : ""}`;
+    card.innerHTML = `
+      <div class="shop-item-left">
+        <img src="${gemImg}" alt="" class="shop-item-thumb">
+        <div class="shop-item-info">
+          <h3>${item.name}</h3>
+          <p>축복: ${item.buffText}</p>
+        </div>
+      </div>
+      <button type="button" class="buy-btn" ${owned || !affordable ? "disabled" : ""}>
+        ${owned ? "배치 완료 ✓" : `✦ ${item.cost} 진주`}
+      </button>
+    `;
+
+    card.querySelector(".buy-btn").addEventListener("click", () => {
+      if (owned || state.coins < item.cost) return;
+      state.coins -= item.cost;
+      state.ownedDecor.push(item.id);
+      saveState();
+      playTone(587.33, 0.14, "sine", 0.07);
+      setTimeout(() => playTone(880, 0.24, "triangle", 0.08), 110);
+      updateKingdomUI();
+      setBanner(`✨ '${item.name}' 배치 완료! [${item.buffText}] 축복이 활성화되었습니다.`);
+    });
+
+    el.shopList.appendChild(card);
+  });
+
+  if (el.shopAffordBadge) {
+    el.shopAffordBadge.classList.toggle("hidden", !canAffordAny);
+  }
+}
+
+function updateKingdomUI() {
+  updateHeaderUI();
+  const stageCount = getRestoredStageCount();
+  el.kingdomStage.className = `kingdom-stage stage-${stageCount}`;
+
+  const statusTexts = [
+    "빛을 잃고 어두워진 왕국 (복원 0/3)",
+    "산호 정원에 따스한 빛이 돌아왔습니다 (복원 1/3)",
+    "별빛 거리가 환하게 깨어났습니다 (복원 2/3)",
+    "루메리아의 모든 빛이 부활했습니다! (복원 3/3)"
+  ];
+  el.restorationStatus.textContent = statusTexts[stageCount];
+
+  el.dotArea1.classList.toggle("lit", stageCount >= 1);
+  el.dotArea2.classList.toggle("lit", stageCount >= 2);
+  el.dotArea3.classList.toggle("lit", stageCount >= 3);
+
+  renderShopDrawer();
+
+  if (state.ownedDecor.length === 0) {
+    el.passiveBuffText.textContent = "장식을 배치해 축복을 깨우세요";
+  } else {
+    const activeLabels = state.ownedDecor.map((id) => DECOR_ITEMS[id]?.buffText).filter(Boolean);
+    el.passiveBuffText.textContent = activeLabels.join(" · ");
+  }
+
+  el.ownedCount.textContent = state.ownedDecor.length;
+
+  if (state.completedLevels.length >= STAGE_CONFIGS.length) {
+    el.exploreCtaLabel.textContent = "✨ 엔딩 광장 보기";
+  } else {
+    el.exploreCtaLabel.textContent = `🧭 바다 탐험 떠나기 (LEVEL ${state.level})`;
+  }
+}
+
+/* ==========================================================================
+   3매치 퍼즐 보드 생성 & 매칭 로직
+   ========================================================================== */
+const COMBO_NOTES = [523.25, 587.33, 659.25, 698.46, 783.99, 880.0, 987.77, 1046.5];
+
+function playComboNote(combo) {
+  const idx = Math.min(Math.max(combo - 1, 0), COMBO_NOTES.length - 1);
+  playTone(COMBO_NOTES[idx], 0.17, "triangle", 0.075);
+}
+
+function createInitialBoard(cfg) {
+  const size = cfg.size;
+  const grid = Array.from({ length: size }, () => Array(size).fill(null));
+  const voidSet = new Set(cfg.voids.map(([r, c]) => `${r},${c}`));
+  const frozenSet = new Set(cfg.frozen.map(([r, c]) => `${r},${c}`));
+
+  for (let r = 0; r < size; r++) {
+    for (let c = 0; c < size; c++) {
+      if (voidSet.has(`${r},${c}`)) {
+        grid[r][c] = { void: true };
+        continue;
+      }
+
+      let candidate;
+      let attempts = 0;
+      do {
+        candidate = Math.floor(Math.random() * cfg.gemCount);
+        attempts++;
+      } while (attempts < 30 && causesImmediateMatch(grid, r, c, candidate));
+
+      grid[r][c] = {
+        type: candidate,
+        special: null,
+        frozen: frozenSet.has(`${r},${c}`),
+        dropIn: false
+      };
+    }
+  }
+
+  const buffs = getActiveBuffs();
+  const validCoords = [];
+  for (let r = 0; r < size; r++) {
+    for (let c = 0; c < size; c++) {
+      if (grid[r][c] && !grid[r][c].void && !grid[r][c].frozen) validCoords.push({ r, c });
+    }
+  }
+  if (buffs.startLine && validCoords.length > 0) {
+    const pick = validCoords.splice(Math.floor(Math.random() * validCoords.length), 1)[0];
+    grid[pick.r][pick.c].special = "line";
+  }
+  if (buffs.startBomb && validCoords.length > 0) {
+    const pick = validCoords.splice(Math.floor(Math.random() * validCoords.length), 1)[0];
+    grid[pick.r][pick.c].special = "bomb";
+  }
+
+  return grid;
+}
+
+function causesImmediateMatch(grid, r, c, type) {
+  if (c >= 2 && grid[r][c - 1] && !grid[r][c - 1].void && grid[r][c - 2] && !grid[r][c - 2].void) {
+    if (grid[r][c - 1].type === type && grid[r][c - 2].type === type) return true;
+  }
+  if (r >= 2 && grid[r - 1][c] && !grid[r - 1][c].void && grid[r - 2][c] && !grid[r - 2][c].void) {
+    if (grid[r - 1][c].type === type && grid[r - 2][c].type === type) return true;
+  }
+  return false;
+}
+
+function findMatchGroups(grid) {
+  const size = grid.length;
+  const groups = [];
+
+  for (let r = 0; r < size; r++) {
+    let c = 0;
+    while (c < size) {
+      const cell = grid[r][c];
+      if (!cell || cell.void) { c++; continue; }
+      let end = c + 1;
+      while (end < size && grid[r][end] && !grid[r][end].void && grid[r][end].type === cell.type) end++;
+      if (end - c >= 3) {
+        const coords = [];
+        for (let k = c; k < end; k++) coords.push({ r, c: k });
+        groups.push({ coords, dir: "h", type: cell.type });
+      }
+      c = end;
+    }
+  }
+
+  for (let c = 0; c < size; c++) {
+    let r = 0;
+    while (r < size) {
+      const cell = grid[r][c];
+      if (!cell || cell.void) { r++; continue; }
+      let end = r + 1;
+      while (end < size && grid[end][c] && !grid[end][c].void && grid[end][c].type === cell.type) end++;
+      if (end - r >= 3) {
+        const coords = [];
+        for (let k = r; k < end; k++) coords.push({ r: k, c });
+        groups.push({ coords, dir: "v", type: cell.type });
+      }
+      r = end;
+    }
+  }
+
+  return groups;
+}
+
+function findOnePossibleMove(grid) {
+  const size = grid.length;
+  const dirs = [[0, 1], [1, 0]];
+  for (let r = 0; r < size; r++) {
+    for (let c = 0; c < size; c++) {
+      const cellA = grid[r][c];
+      if (!cellA || cellA.void) continue;
+      if (cellA.special) return [{ r, c }];
+      for (const [dr, dc] of dirs) {
+        const nr = r + dr;
+        const nc = c + dc;
+        if (nr >= size || nc >= size) continue;
+        const cellB = grid[nr][nc];
+        if (!cellB || cellB.void) continue;
+
+        grid[r][c] = cellB;
+        grid[nr][nc] = cellA;
+        const groups = findMatchGroups(grid);
+        grid[r][c] = cellA;
+        grid[nr][nc] = cellB;
+
+        if (groups.length > 0) return [{ r, c }, { r: nr, c: nc }];
+      }
+    }
+  }
+  return null;
+}
+
+function hasPossibleMove(grid) {
+  return Boolean(findOnePossibleMove(grid));
+}
+
+function clearAutoHint() {
+  if (hintTimer) clearTimeout(hintTimer);
+  if (el.matchBoard) {
+    el.matchBoard.querySelectorAll(".gem-cell.auto-hint").forEach((node) => node.classList.remove("auto-hint"));
+  }
+}
+
+function scheduleAutoHint() {
+  clearAutoHint();
+  if (isLocked || isPaused || stageState.cleared) return;
+  hintTimer = setTimeout(() => {
+    const move = findOnePossibleMove(board);
+    if (!move) return;
+    move.forEach(({ r, c }) => {
+      const target = el.matchBoard.querySelector(`.gem-cell[data-r="${r}"][data-c="${c}"]`);
+      if (target) target.classList.add("auto-hint");
+    });
+  }, 3000);
+}
+
+function getStageSpotlightTip(cfg) {
+  if (cfg.level === 4) return "뚫린 공간은 보석이 건너뛰어 떨어집니다";
+  if (cfg.level === 7) return "❄️ 얼음 칸은 인접 보석을 매치해 녹여주세요";
+  return "";
+}
+
+async function playReadyStartSequence(cfg) {
+  if (!el.readyStartBanner || !el.readyStartText) return;
+  isLocked = true;
+
+  const tipText = getStageSpotlightTip(cfg);
+  if (el.readyGimmickTip) {
+    if (tipText) {
+      el.readyGimmickTip.textContent = tipText;
+      el.readyGimmickTip.classList.remove("hidden");
+    } else {
+      el.readyGimmickTip.classList.add("hidden");
+    }
+  }
+
+  if (cfg.level === 7) {
+    el.matchBoard.querySelectorAll(".gem-cell.frozen").forEach((n) => n.classList.add("gimmick-spotlight"));
+  }
+
+  el.readyStartText.textContent = "READY";
+  el.readyStartBanner.classList.remove("hidden");
+  playTone(523.25, 0.14, "triangle", 0.07);
+  await sleep(tipText ? 1150 : 650);
+
+  el.readyStartText.textContent = "START!";
+  el.readyStartText.style.animation = "none";
+  void el.readyStartText.offsetWidth;
+  el.readyStartText.style.animation = "";
+  playTone(783.99, 0.22, "sine", 0.08);
+  await sleep(500);
+
+  el.readyStartBanner.classList.add("hidden");
+  if (el.readyGimmickTip) el.readyGimmickTip.classList.add("hidden");
+  el.matchBoard.querySelectorAll(".gimmick-spotlight").forEach((n) => n.classList.remove("gimmick-spotlight"));
+
+  isLocked = false;
+  renderBoard();
+  scheduleAutoHint();
+}
+
+function initMatchStage() {
+  clearAutoHint();
+  const area = getCurrentArea();
+  const cfg = STAGE_CONFIGS[state.level - 1] || STAGE_CONFIGS[0];
+  const indexInArea = area.levels.indexOf(state.level) + 1;
+  const buffs = getActiveBuffs();
+
+  currentBoardSize = cfg.size;
+  el.matchBoard.style.gridTemplateColumns = `repeat(${cfg.size}, 1fr)`;
+  el.matchBoard.style.gridTemplateRows = `repeat(${cfg.size}, 1fr)`;
+  if (el.beamLayer) el.beamLayer.innerHTML = "";
+
+  el.puzzleView.classList.remove("area-1", "area-2", "area-3");
+  el.puzzleView.classList.add(`area-${area.id}`);
+
   el.feedback.textContent = "";
   el.feedback.classList.remove("error");
   el.postAnswerActions.classList.add("hidden");
   el.btnReturnKingdomAfter.classList.remove("area-restored-glow");
 
-  const area = getCurrentArea();
-  const puzzle = PUZZLES[state.level - 1];
-  const indexInArea = area.levels.indexOf(state.level) + 1;
-
-  el.difficultyChip.textContent = `난이도: ${area.difficulty}`;
-  el.difficultyChip.className = `difficulty-chip ${area.diffClass}`;
-  el.levelProgressText.textContent = `${area.name} (${indexInArea} / ${area.levels.length})`;
+  el.questionNumber.textContent = `STAGE ${String(cfg.level).padStart(2, "0")} · ${cfg.size}×${cfg.size}`;
   el.stageTitle.textContent = `${area.code}. ${area.name}`;
-  el.stageDescription.textContent = area.description;
-  el.questionNumber.textContent = `PUZZLE ${String(puzzle.level).padStart(2, "0")}`;
-  el.question.textContent = puzzle.question;
+  el.difficultyChip.textContent = `${area.difficulty} (${indexInArea}/${area.levels.length})`;
+  el.difficultyChip.className = `difficulty-chip ${area.diffClass}`;
+  el.stageDescription.textContent = area.rule;
 
-  el.answerButtons.innerHTML = "";
-  puzzle.options.forEach((opt, idx) => {
-    const btn = document.createElement("button");
-    btn.className = "answer-button";
-    btn.textContent = `${idx + 1}. ${opt}`;
-    btn.addEventListener("click", () => handleAnswer(idx, btn));
-    el.answerButtons.appendChild(btn);
-  });
+  stageState = {
+    movesLeft: cfg.moves + buffs.bonusMoves,
+    score: 0,
+    collected: 0,
+    cleared: false
+  };
+  selectedCell = null;
+  dragStart = null;
+
+  board = createInitialBoard(cfg);
+  while (!hasPossibleMove(board)) {
+    board = createInitialBoard(cfg);
+  }
+
+  renderMatchHUD();
+  renderBoard();
+  playReadyStartSequence(cfg);
 }
 
-function renderShop() {
-  el.shopList.innerHTML = "";
-  SHOP_ITEMS.forEach((item) => {
-    const isOwned = state.purchasedItems.includes(item.id);
-    const canAfford = state.coins >= item.price;
+function renderMatchHUD() {
+  const cfg = STAGE_CONFIGS[state.level - 1] || STAGE_CONFIGS[0];
 
-    const card = document.createElement("div");
-    card.className = `shop-item ${isOwned ? "owned" : ""}`;
+  el.matchMoves.textContent = stageState.movesLeft;
+  if (el.movesEmblem) {
+    el.movesEmblem.classList.toggle("low", stageState.movesLeft <= 3 && !stageState.cleared);
+  }
 
-    const info = document.createElement("div");
-    info.className = "shop-item-info";
-    info.innerHTML = `
-      <h3>${item.name}</h3>
-      <p>배치 구역: ${item.zone} · 가격: ${item.price} 진주</p>
-    `;
+  el.matchScore.textContent = stageState.score;
+  el.matchTargetScore.textContent = cfg.targetScore;
 
-    const btn = document.createElement("button");
-    btn.className = "buy-btn";
+  const scoreRatio = Math.min(1, stageState.score / cfg.targetScore);
+  const pct = Math.round(scoreRatio * 100);
+  if (el.matchProgressFill) el.matchProgressFill.style.width = `${pct}%`;
+  if (el.star1) el.star1.classList.toggle("lit", pct >= 35);
+  if (el.star2) el.star2.classList.toggle("lit", pct >= 70);
+  if (el.star3) el.star3.classList.toggle("lit", pct >= 100);
 
-    if (isOwned) {
-      btn.textContent = "구매 완료 ✓";
-      btn.disabled = true;
-    } else if (!canAfford) {
-      btn.textContent = `진주 부족 (${item.price})`;
-      btn.disabled = true;
-      btn.title = "진주가 조금 더 필요해요.";
-    } else {
-      btn.textContent = `${item.price} 진주 구매`;
-      btn.addEventListener("click", () => handleBuyItem(item));
-    }
-
-    card.appendChild(info);
-    card.appendChild(btn);
-    el.shopList.appendChild(card);
-  });
-}
-
-/* =========================
-   핵심 게임 플레이 로직
-========================= */
-
-function handleAnswer(selectedIndex, clickedBtn) {
-  if (isLocked || isPaused || state.level > 10) return;
-  isLocked = true;
-
-  const puzzle = PUZZLES[state.level - 1];
-  const allButtons = el.answerButtons.querySelectorAll("button");
-  allButtons.forEach((b) => (b.disabled = true));
-
-  state.turnsUsed += 1;
-
-  if (selectedIndex === puzzle.answer) {
-    clickedBtn.classList.add("correct");
-    SFX.correct();
-
-    if (!state.completedLevels.includes(puzzle.level)) {
-      state.completedLevels.push(puzzle.level);
-      state.coins += 10;
-    }
-
-    const completedArea = AREAS.find((a) => a.levels[a.levels.length - 1] === state.level);
-    let areaJustRestored = false;
-
-    if (completedArea && !state.completedAreas.includes(completedArea.id)) {
-      state.completedAreas.push(completedArea.id);
-      state.coins += completedArea.bonusPearls;
-      areaJustRestored = true;
-      SFX.restore();
-
-      if (completedArea.id === 3) {
-        el.feedback.textContent = "루메리아의 빛이 다시 깨어났어요!";
-        showBanner(`루메리아의 빛이 다시 깨어났어요! (최종 복원 보너스 +${completedArea.bonusPearls} 진주)`);
-      } else {
-        el.feedback.textContent = "이곳에 잃어버린 빛이 돌아왔어요!";
-        showBanner(`이곳에 잃어버린 빛이 돌아왔어요! (${completedArea.name} 복원 보너스 +${completedArea.bonusPearls} 진주)`);
-      }
-    } else {
-      el.feedback.textContent = "정답이에요! 진주를 획득했어요.";
-      showBanner("정답이에요! 진주를 획득했어요. (+10 진주)");
-    }
-
-    state.level += 1;
-    saveState();
-    renderHeader();
-
-    // 정답 직후 왕국 복귀 / 다음 레벨 선택 버튼 표시
-    el.btnReturnKingdomAfter.classList.toggle("area-restored-glow", areaJustRestored);
-    if (state.level > 10) {
-      el.nextPuzzleLabel.textContent = "✦ 최종 엔딩 보기";
-    } else {
-      el.nextPuzzleLabel.textContent = `다음 레벨 (LEVEL ${state.level})`;
-    }
-    el.postAnswerActions.classList.remove("hidden");
-    isLocked = false;
+  if (cfg.collectType) {
+    const gemInfo = GEM_TYPES.find((g) => g.id === cfg.collectType);
+    const remaining = Math.max(0, cfg.collectTarget - stageState.collected);
+    if (el.collectTargetImg) el.collectTargetImg.src = gemInfo.img;
+    el.matchCollectLabel.textContent = remaining === 0 ? "수집 완료!" : `남은 ${gemInfo.name}`;
+    el.matchCollectValue.textContent = remaining === 0 ? "✓" : String(remaining);
+    el.matchCollectBox.classList.toggle("goal-done", remaining === 0);
   } else {
-    clickedBtn.classList.add("wrong");
-    el.feedback.classList.add("error");
-    el.feedback.textContent = "아직 아니에요. 다시 생각해 볼까요?";
-    showBanner("아직 아니에요. 다시 생각해 볼까요?");
-    SFX.wrong();
-
-    saveState();
-    renderHeader();
-
-    if (state.turnsUsed >= MAX_TURNS) {
-      setTimeout(() => {
-        isLocked = false;
-        el.failModal.classList.remove("hidden");
-      }, 650);
-      return;
-    }
-
-    setTimeout(() => {
-      allButtons.forEach((b) => {
-        b.disabled = false;
-        b.classList.remove("wrong");
-      });
-      isLocked = false;
-    }, 650);
+    el.matchCollectLabel.textContent = "점수 달성!";
+    el.matchCollectValue.textContent = "✓";
+    el.matchCollectBox.classList.add("goal-done");
   }
 }
 
-function handleBuyItem(item) {
-  if (isPaused || state.purchasedItems.includes(item.id)) return;
+function spawnFlyGemParticle(r, c, imgSrc) {
+  const cellBtn = el.matchBoard.querySelector(`.gem-cell[data-r="${r}"][data-c="${c}"]`);
+  const targetNode = el.collectTargetImg || el.matchCollectBox;
+  if (!cellBtn || !targetNode) return;
 
-  if (state.coins < item.price) {
-    SFX.wrong();
-    showBanner("진주가 조금 더 필요해요.");
+  const startRect = cellBtn.getBoundingClientRect();
+  const targetRect = targetNode.getBoundingClientRect();
+
+  const flyer = document.createElement("img");
+  flyer.src = imgSrc;
+  flyer.alt = "";
+  flyer.className = "fly-gem-particle";
+  flyer.style.left = `${startRect.left + startRect.width / 2 - 15}px`;
+  flyer.style.top = `${startRect.top + startRect.height / 2 - 15}px`;
+  document.body.appendChild(flyer);
+
+  requestAnimationFrame(() => {
+    const dx = (targetRect.left + targetRect.width / 2) - (startRect.left + startRect.width / 2);
+    const dy = (targetRect.top + targetRect.height / 2) - (startRect.top + startRect.height / 2);
+    flyer.style.transform = `translate(${dx}px, ${dy}px) scale(0.55)`;
+    flyer.style.opacity = "0.25";
+  });
+
+  setTimeout(() => {
+    flyer.remove();
+    if (el.matchCollectValue) {
+      el.matchCollectValue.classList.add("pop-num");
+      setTimeout(() => el.matchCollectValue.classList.remove("pop-num"), 200);
+    }
+  }, 560);
+}
+
+function isValidGemCell(r, c) {
+  if (r < 0 || r >= currentBoardSize || c < 0 || c >= currentBoardSize) return false;
+  const cell = board[r][c];
+  return Boolean(cell && !cell.void);
+}
+
+function renderBoard() {
+  const size = currentBoardSize;
+  el.matchBoard.innerHTML = "";
+
+  for (let r = 0; r < size; r++) {
+    for (let c = 0; c < size; c++) {
+      const cell = board[r][c];
+      if (!cell || cell.void) {
+        const voidDiv = document.createElement("div");
+        voidDiv.className = "void-cell";
+        el.matchBoard.appendChild(voidDiv);
+        continue;
+      }
+
+      const gemInfo = GEM_TYPES[cell.type];
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "gem-cell";
+      if ((r + c) % 2 === 1) btn.classList.add("alt-tone");
+
+      if (!isValidGemCell(r - 1, c)) btn.classList.add("edge-t");
+      if (!isValidGemCell(r + 1, c)) btn.classList.add("edge-b");
+      if (!isValidGemCell(r, c - 1)) btn.classList.add("edge-l");
+      if (!isValidGemCell(r, c + 1)) btn.classList.add("edge-r");
+
+      btn.dataset.r = r;
+      btn.dataset.c = c;
+      btn.setAttribute("aria-label", `${gemInfo.name} 보석 (${r + 1}행 ${c + 1}열)`);
+      if (isLocked || stageState.cleared) btn.disabled = true;
+
+      if (cell.special === "line") btn.classList.add("special-line");
+      if (cell.special === "bomb") btn.classList.add("special-bomb");
+      if (cell.frozen) btn.classList.add("frozen");
+      if (cell.dropIn) {
+        btn.classList.add("drop-in");
+        cell.dropIn = false;
+      }
+
+      if (selectedCell) {
+        if (selectedCell.r === r && selectedCell.c === c) {
+          btn.classList.add("selected");
+        } else if (Math.abs(selectedCell.r - r) + Math.abs(selectedCell.c - c) === 1) {
+          btn.classList.add("adj-hint");
+        }
+      }
+
+      const img = document.createElement("img");
+      img.src = cell.special === "bomb" ? "assets/item_bomb.png" : gemInfo.img;
+      img.alt = gemInfo.name;
+      img.className = "gem-img";
+      btn.appendChild(img);
+
+      btn.addEventListener("click", () => handleGemClick(r, c));
+      btn.addEventListener("pointerdown", (e) => {
+        dragStart = { r, c, x: e.clientX, y: e.clientY };
+      });
+      btn.addEventListener("pointerup", (e) => {
+        if (!dragStart) return;
+        const dx = e.clientX - dragStart.x;
+        const dy = e.clientY - dragStart.y;
+        const startR = dragStart.r;
+        const startC = dragStart.c;
+        dragStart = null;
+
+        if (Math.hypot(dx, dy) < 18) return;
+        let tr = startR;
+        let tc = startC;
+        if (Math.abs(dx) > Math.abs(dy)) {
+          tc += dx > 0 ? 1 : -1;
+        } else {
+          tr += dy > 0 ? 1 : -1;
+        }
+        if (isValidGemCell(tr, tc)) {
+          selectedCell = null;
+          attemptSwap({ r: startR, c: startC }, { r: tr, c: tc });
+        }
+      });
+
+      el.matchBoard.appendChild(btn);
+    }
+  }
+}
+
+function spawnWaveBeam(r, c) {
+  if (!el.beamLayer) return;
+  const pctX = ((c + 0.5) / currentBoardSize) * 100;
+  const pctY = ((r + 0.5) / currentBoardSize) * 100;
+
+  const hBeam = document.createElement("div");
+  hBeam.className = "wave-beam-h";
+  hBeam.style.top = `${pctY}%`;
+  el.beamLayer.appendChild(hBeam);
+
+  const vBeam = document.createElement("div");
+  vBeam.className = "wave-beam-v";
+  vBeam.style.left = `${pctX}%`;
+  el.beamLayer.appendChild(vBeam);
+
+  setTimeout(() => {
+    hBeam.remove();
+    vBeam.remove();
+  }, 380);
+}
+
+async function triggerSpecialImpact(specialCoords) {
+  if (specialCoords.length === 0) return;
+  specialCoords.forEach(({ r, c, special }) => {
+    if (special === "line") spawnWaveBeam(r, c);
+  });
+
+  const card = document.querySelector(".puzzle-card");
+  if (card) {
+    card.classList.remove("hit-shake");
+    void card.offsetWidth;
+    card.classList.add("hit-shake");
+  }
+  await sleep(45);
+}
+
+function handleGemClick(r, c) {
+  clearAutoHint();
+  if (isLocked || isPaused || stageState.cleared) return;
+  const cell = board[r][c];
+  if (!cell || cell.void) return;
+
+  if (cell.special && (!selectedCell || (selectedCell.r === r && selectedCell.c === c))) {
+    selectedCell = null;
+    triggerSpecialCell(r, c);
     return;
   }
 
-  state.coins = Math.max(0, state.coins - item.price);
-  state.purchasedItems.push(item.id);
-  SFX.buy();
-  showBanner(`새로운 장식이 왕국에 추가되었어요! (${item.name} → ${item.zone})`);
-  saveState();
-  renderHeader();
-  renderKingdom();
-  renderShop();
+  if (!selectedCell) {
+    selectedCell = { r, c };
+    playTone(440, 0.08, "sine", 0.04);
+    renderBoard();
+    scheduleAutoHint();
+    return;
+  }
+
+  if (selectedCell.r === r && selectedCell.c === c) {
+    selectedCell = null;
+    renderBoard();
+    scheduleAutoHint();
+    return;
+  }
+
+  const dist = Math.abs(selectedCell.r - r) + Math.abs(selectedCell.c - c);
+  if (dist === 1) {
+    const first = selectedCell;
+    selectedCell = null;
+    attemptSwap(first, { r, c });
+  } else {
+    selectedCell = { r, c };
+    playTone(440, 0.08, "sine", 0.04);
+    renderBoard();
+    scheduleAutoHint();
+  }
 }
 
-/* =========================
-   화면 전환 & 모달 제어
-========================= */
+async function triggerSpecialCell(r, c) {
+  isLocked = true;
+  stageState.movesLeft = Math.max(0, stageState.movesLeft - 1);
+  renderMatchHUD();
 
-function startGame() {
-  SFX.click();
-  saveState();
-  el.startScreen.classList.add("hidden");
-  el.endingScreen.classList.add("hidden");
-  el.gameScreen.classList.remove("hidden");
-  showKingdomView();
-  showBanner(
-    state.level === 1 && state.turnsUsed === 0
-      ? "루메리아에 오신 것을 환영합니다. 새로운 바다를 탐험해 볼까요?"
-      : "이전 탐험 기록을 불러왔어요. 계속 빛을 찾아 볼까요?"
-  );
+  const targets = collectSpecialBlastCoords(r, c, new Set());
+  await triggerSpecialImpact([{ r, c, special: board[r][c]?.special || "line" }]);
+  await clearCoordsAndCascade(targets, 1);
+  await checkStageOutcome();
 }
 
-function openEndingScreen() {
-  el.gameScreen.classList.add("hidden");
-  el.endingScreen.classList.remove("hidden");
-  el.endingPearls.textContent = `${state.coins} 진주`;
-  el.endingDecor.textContent = `${state.purchasedItems.length} / 6`;
-  el.endingTurns.textContent = `${state.turnsUsed} / ${MAX_TURNS}`;
+function collectSpecialBlastCoords(r, c, visited) {
+  const key = `${r},${c}`;
+  if (visited.has(key)) return [];
+  visited.add(key);
+
+  const size = currentBoardSize;
+  const cell = board[r][c];
+  if (!cell || cell.void) return [];
+
+  let result = [{ r, c }];
+
+  if (cell.special === "line") {
+    for (let k = 0; k < size; k++) {
+      if (isValidGemCell(r, k)) {
+        result.push({ r, c: k });
+        if (board[r][k].special) result.push(...collectSpecialBlastCoords(r, k, visited));
+      }
+      if (isValidGemCell(k, c)) {
+        result.push({ r: k, c });
+        if (board[k][c].special) result.push(...collectSpecialBlastCoords(k, c, visited));
+      }
+    }
+  } else if (cell.special === "bomb") {
+    for (let dr = -1; dr <= 1; dr++) {
+      for (let dc = -1; dc <= 1; dc++) {
+        const nr = r + dr;
+        const nc = c + dc;
+        if (isValidGemCell(nr, nc)) {
+          result.push({ r: nr, c: nc });
+          if (board[nr][nc].special) result.push(...collectSpecialBlastCoords(nr, nc, visited));
+        }
+      }
+    }
+  }
+
+  return result;
 }
 
-function toggleShopDrawer(forceOpen) {
-  SFX.click();
-  const shouldOpen = typeof forceOpen === "boolean"
-    ? forceOpen
-    : el.shopDrawer.classList.contains("hidden");
-  el.shopDrawer.classList.toggle("hidden", !shouldOpen);
-  el.btnToggleShop.setAttribute("aria-expanded", String(shouldOpen));
+async function attemptSwap(posA, posB) {
+  if (isLocked || isPaused || stageState.cleared) return;
+  isLocked = true;
+  clearAutoHint();
+
+  const cellA = board[posA.r][posA.c];
+  const cellB = board[posB.r][posB.c];
+
+  board[posA.r][posA.c] = cellB;
+  board[posB.r][posB.c] = cellA;
+  renderBoard();
+  playTone(523.25, 0.1, "sine", 0.05);
+  await sleep(160);
+
+  const groups = findMatchGroups(board);
+  if (groups.length === 0) {
+    board[posA.r][posA.c] = cellA;
+    board[posB.r][posB.c] = cellB;
+    playTone(220, 0.14, "sawtooth", 0.04);
+    showFloatingPopup("3개 이상 연결하세요!");
+    renderBoard();
+    isLocked = false;
+    scheduleAutoHint();
+    return;
+  }
+
+  stageState.movesLeft = Math.max(0, stageState.movesLeft - 1);
+  renderMatchHUD();
+
+  await resolveAllMatches(posB);
+  await checkStageOutcome();
 }
 
-function openInfoModal(type) {
-  SFX.click();
-  if (type === "guide") {
+async function resolveAllMatches(pivotPos = null) {
+  let combo = 1;
+  let groups = findMatchGroups(board);
+
+  while (groups.length > 0) {
+    const toClear = new Map();
+    const specialSpawns = [];
+
+    groups.forEach((g) => {
+      g.coords.forEach(({ r, c }) => toClear.set(`${r},${c}`, { r, c }));
+
+      if (g.coords.length >= 5) {
+        const spawn = pivotPos && g.coords.some((p) => p.r === pivotPos.r && p.c === pivotPos.c)
+          ? pivotPos
+          : g.coords[Math.floor(g.coords.length / 2)];
+        specialSpawns.push({ r: spawn.r, c: spawn.c, type: g.type, special: "bomb" });
+      } else if (g.coords.length === 4) {
+        const spawn = pivotPos && g.coords.some((p) => p.r === pivotPos.r && p.c === pivotPos.c)
+          ? pivotPos
+          : g.coords[1];
+        specialSpawns.push({ r: spawn.r, c: spawn.c, type: g.type, special: "line" });
+      }
+    });
+
+    const visited = new Set();
+    const expanded = [];
+    const triggeredSpecials = [];
+
+    toClear.forEach(({ r, c }) => {
+      expanded.push({ r, c });
+      if (board[r][c] && board[r][c].special) {
+        triggeredSpecials.push({ r, c, special: board[r][c].special });
+        expanded.push(...collectSpecialBlastCoords(r, c, visited));
+      }
+    });
+
+    if (triggeredSpecials.length > 0) {
+      await triggerSpecialImpact(triggeredSpecials);
+    }
+
+    await clearCoordsAndCascade(expanded, combo, specialSpawns);
+    pivotPos = null;
+    combo++;
+    groups = findMatchGroups(board);
+  }
+}
+
+async function clearCoordsAndCascade(coordsList, combo, specialSpawns = []) {
+  const cfg = STAGE_CONFIGS[state.level - 1] || STAGE_CONFIGS[0];
+  const buffs = getActiveBuffs();
+  const size = currentBoardSize;
+  const uniqueMap = new Map();
+  coordsList.forEach(({ r, c }) => {
+    if (isValidGemCell(r, c)) uniqueMap.set(`${r},${c}`, { r, c });
+  });
+
+  const dirs = [[-1, 0], [1, 0], [0, -1], [0, 1]];
+  uniqueMap.forEach(({ r, c }) => {
+    dirs.forEach(([dr, dc]) => {
+      const nr = r + dr;
+      const nc = c + dc;
+      if (isValidGemCell(nr, nc) && board[nr][nc].frozen) {
+        board[nr][nc].frozen = false;
+      }
+    });
+  });
+
+  let gainedScore = 0;
+  uniqueMap.forEach(({ r, c }) => {
+    const cell = board[r][c];
+    if (!cell) return;
+    const gemInfo = GEM_TYPES[cell.type];
+    if (cfg.collectType && gemInfo.id === cfg.collectType) {
+      stageState.collected++;
+      spawnFlyGemParticle(r, c, gemInfo.img);
+    }
+    gainedScore += Math.round(30 * combo * buffs.scoreMult);
+
+    const btn = el.matchBoard.querySelector(`.gem-cell[data-r="${r}"][data-c="${c}"]`);
+    if (btn) btn.classList.add("matched");
+  });
+
+  stageState.score += gainedScore;
+  renderMatchHUD();
+  playComboNote(combo);
+  showFloatingPopup(combo > 1 ? `${combo} COMBO! +${gainedScore}` : `+${gainedScore}`);
+
+  await sleep(270);
+
+  uniqueMap.forEach(({ r, c }) => { board[r][c] = null; });
+  specialSpawns.forEach((sp) => {
+    board[sp.r][sp.c] = { type: sp.type, special: sp.special, frozen: false, dropIn: false };
+  });
+
+  for (let c = 0; c < size; c++) {
+    let writeRow = size - 1;
+    for (let r = size - 1; r >= 0; r--) {
+      if (board[r][c] && board[r][c].void) { writeRow = r - 1; continue; }
+      if (board[r][c] !== null) {
+        if (writeRow !== r) {
+          board[writeRow][c] = board[r][c];
+          board[writeRow][c].dropIn = true;
+          board[r][c] = null;
+        }
+        writeRow--;
+        while (writeRow >= 0 && board[writeRow][c] && board[writeRow][c].void) writeRow--;
+      }
+    }
+
+    for (let r = writeRow; r >= 0; r--) {
+      if (board[r][c] && board[r][c].void) continue;
+      board[r][c] = {
+        type: Math.floor(Math.random() * cfg.gemCount),
+        special: null,
+        frozen: false,
+        dropIn: true
+      };
+    }
+  }
+
+  renderBoard();
+  await sleep(210);
+}
+
+function showFloatingPopup(text) {
+  const pop = document.createElement("div");
+  pop.className = "floating-popup";
+  pop.textContent = text;
+  el.puzzleArea.appendChild(pop);
+  setTimeout(() => pop.remove(), 950);
+}
+
+async function runFeverTimeBonus() {
+  const remaining = stageState.movesLeft;
+  if (remaining <= 0) return 0;
+
+  showFloatingPopup(`✨ FEVER BONUS! 남은 이동 ×${remaining}`);
+  const size = currentBoardSize;
+  const bonusTargets = [];
+  const candidates = [];
+
+  for (let r = 0; r < size; r++) {
+    for (let c = 0; c < size; c++) {
+      if (isValidGemCell(r, c)) candidates.push({ r, c });
+    }
+  }
+
+  for (let i = 0; i < remaining && candidates.length > 0; i++) {
+    const idx = Math.floor(Math.random() * candidates.length);
+    const pick = candidates.splice(idx, 1)[0];
+    board[pick.r][pick.c].special = i % 2 === 0 ? "line" : "bomb";
+    bonusTargets.push({ ...pick, special: board[pick.r][pick.c].special });
+  }
+
+  stageState.movesLeft = 0;
+  renderMatchHUD();
+  renderBoard();
+  await sleep(380);
+
+  const visited = new Set();
+  const blastAll = [];
+  bonusTargets.forEach(({ r, c }) => {
+    blastAll.push(...collectSpecialBlastCoords(r, c, visited));
+  });
+
+  if (blastAll.length > 0) {
+    await triggerSpecialImpact(bonusTargets);
+    await clearCoordsAndCascade(blastAll, 2);
+  }
+
+  return remaining * 2;
+}
+
+async function checkStageOutcome() {
+  const cfg = STAGE_CONFIGS[state.level - 1] || STAGE_CONFIGS[0];
+  const scoreMet = stageState.score >= cfg.targetScore;
+  const collectMet = !cfg.collectType || stageState.collected >= cfg.collectTarget;
+
+  if (scoreMet && collectMet) {
+    stageState.cleared = true;
+    clearAutoHint();
+
+    const feverPearls = await runFeverTimeBonus();
+
+    const isFirstClear = !state.completedLevels.includes(state.level);
+    const totalEarned = (isFirstClear ? cfg.rewardPearls : 10) + feverPearls;
+    if (isFirstClear) {
+      state.completedLevels.push(state.level);
+    }
+    state.coins += totalEarned;
+
+    const prevArea = getCurrentArea();
+    const areaRestored = prevArea.levels.every((lvl) => state.completedLevels.includes(lvl));
+
+    if (state.level < STAGE_CONFIGS.length) {
+      state.level++;
+    }
+    saveState();
+    updateHeaderUI();
+
+    playTone(587.33, 0.14, "sine", 0.08);
+    setTimeout(() => playTone(783.99, 0.28, "triangle", 0.09), 130);
+
+    el.feedback.classList.remove("error");
+    el.feedback.textContent = feverPearls > 0
+      ? `✨ 클리어! 기본 보상 + 피버 보너스 = 총 ✦ ${totalEarned} 진주 획득!`
+      : `✨ 스테이지 클리어! 보상 ✦ ${totalEarned} 진주를 획득했습니다!`;
+
+    if (areaRestored) {
+      el.btnReturnKingdomAfter.classList.add("area-restored-glow");
+    }
+
+    if (state.completedLevels.length >= STAGE_CONFIGS.length) {
+      el.nextPuzzleLabel.textContent = "루메리아 왕국 엔딩 보기 ✨";
+    } else {
+      el.nextPuzzleLabel.textContent = `다음 레벨 (LEVEL ${state.level})`;
+    }
+
+    el.postAnswerActions.classList.remove("hidden");
+    isLocked = false;
+    renderBoard();
+    return;
+  }
+
+  if (stageState.movesLeft <= 0) {
+    clearAutoHint();
+    state.turnsLeft = Math.max(0, state.turnsLeft - 1);
+    saveState();
+    updateHeaderUI();
+
+    playTone(196, 0.3, "sawtooth", 0.06);
+    if (state.turnsLeft <= 0) {
+      openModal(el.failModal);
+    } else {
+      el.feedback.classList.add("error");
+      el.feedback.textContent = "남은 이동 횟수가 모두 소진되었습니다! 다시 도전해 보세요.";
+      el.nextPuzzleLabel.textContent = "현재 스테이지 다시 도전 ↻";
+      el.postAnswerActions.classList.remove("hidden");
+    }
+    isLocked = false;
+    renderBoard();
+    return;
+  }
+
+  if (!hasPossibleMove(board)) {
+    board = createInitialBoard(cfg);
+    while (!hasPossibleMove(board)) {
+      board = createInitialBoard(cfg);
+    }
+    showFloatingPopup("보드 재배치!");
+  }
+
+  isLocked = false;
+  renderBoard();
+  scheduleAutoHint();
+}
+
+/* ==========================================================================
+   모달 & 이벤트 리스너 바인딩
+   ========================================================================== */
+function openModal(modal) {
+  if (!modal) return;
+  modal.classList.remove("hidden");
+}
+
+function closeModal(modal) {
+  if (!modal) return;
+  modal.classList.add("hidden");
+}
+
+function showInfoModal(mode) {
+  if (mode === "guide") {
     el.modalEyebrow.textContent = "WELCOME TO LUMERIA";
-    el.modalTitle.textContent = "여행 안내서";
-    el.modalIntro.textContent = "잊혀진 바닷속 왕국 루메리아의 빛을 되찾는 방법입니다.";
+    el.modalTitle.textContent = "왕국 안내";
+    el.modalIntro.textContent = "바다 탐험 퍼즐에서 진주를 모아 어두워진 루메리아 왕국을 되살려 보세요.";
     el.modalContent.innerHTML = `
-      <div class="modal-item"><div class="modal-number">01</div><div><h3>바닷속 탐험</h3><p>왕국에서 [탐험하기]를 눌러 총 3개 지역(10개 레벨)의 해양 퍼즐을 풀며 진주를 모으세요.</p></div></div>
-      <div class="modal-item"><div class="modal-number">02</div><div><h3>왕국 복원</h3><p>각 지역을 완료한 뒤 왕국으로 돌아가면 산호 정원, 별빛 거리, 진주의 궁전에 빛이 돌아옵니다.</p></div></div>
-      <div class="modal-item"><div class="modal-number">03</div><div><h3>왕국 꾸미기</h3><p>모은 진주로 6가지 장식 아이템을 구매해 해저 왕국을 아름답게 꾸며보세요.</p></div></div>
-      <div class="modal-item"><div class="modal-number">04</div><div><h3>도전 기회와 조작</h3><p>주어진 ${MAX_TURNS}회의 기회 안에 10레벨을 완료하면 승리합니다. 단축키 P로 언제든 일시정지할 수 있습니다.</p></div></div>
+      <p>• <strong>3매치 규칙:</strong> 인접한 보석을 클릭하거나 드래그해 같은 보석 3개 이상을 연결하세요.</p>
+      <p>• <strong>특수 보석:</strong> 4연결 시 번개(⚡), 5연결 이상 시 폭탄(💣)이 생성됩니다.</p>
+      <p>• <strong>왕국 꾸미기:</strong> 획득한 진주로 장식을 배치하면 이동 횟수 증가·점수 보너스·시작 특수 보석 축복이 해금됩니다.</p>
     `;
   } else {
-    el.modalEyebrow.textContent = "ADVENTURE TIPS";
+    el.modalEyebrow.textContent = "ADVENTURE TIP";
     el.modalTitle.textContent = "모험의 힌트";
-    el.modalIntro.textContent = "루메리아를 완벽하게 복원하기 위한 작은 팁이에요.";
+    el.modalIntro.textContent = "효율적으로 스테이지를 돌파하는 팁입니다.";
     el.modalContent.innerHTML = `
-      <div class="modal-item"><div class="modal-number">✧</div><div><h3>지역 완료 보너스</h3><p>정답마다 10진주, 지역 완료 보너스 총 40진주가 주어져 최대 140진주를 모을 수 있어요.</p></div></div>
-      <div class="modal-item"><div class="modal-number">✧</div><div><h3>신중한 선택</h3><p>오답도 기회를 1회 소모합니다. 심해로 갈수록 문제가 어려워지니 천천히 읽어보세요.</p></div></div>
-      <div class="modal-item"><div class="modal-number">✧</div><div><h3>자동 저장</h3><p>진행 상황과 배치한 장식은 브라우저에 자동 저장되어 언제든 이어서 플레이할 수 있어요.</p></div></div>
+      <p>• <strong>목표 집중:</strong> 점수뿐만 아니라 남은 목표 보석 개수를 함께 노리세요.</p>
+      <p>• <strong>얼음 해제:</strong> 얼어붙은 칸 옆에서 보석을 터뜨리면 얼음이 녹습니다.</p>
+      <p>• <strong>남은 이동 피버:</strong> 목표 달성 시 남은 이동 횟수만큼 추가 폭발과 진주 보너스가 터집니다!</p>
     `;
   }
-  el.guideModal.classList.remove("hidden");
+  openModal(el.guideModal);
 }
 
-function setPaused(paused) {
-  if (el.gameScreen.classList.contains("hidden")) return;
-  isPaused = paused;
-  el.pauseModal.classList.toggle("hidden", !paused);
-}
+el.startButton.addEventListener("click", () => {
+  showScreen("game");
+  switchView("kingdom");
+});
 
-function resetGame() {
-  SFX.click();
-  const keepMuted = state.muted;
-  state = createDefaultState();
-  state.muted = keepMuted;
-  isLocked = false;
-  isPaused = false;
-  saveState();
+el.guideButton.addEventListener("click", () => showInfoModal("guide"));
+el.hintButton.addEventListener("click", () => showInfoModal("hint"));
 
-  el.resetModal.classList.add("hidden");
-  el.failModal.classList.add("hidden");
-  el.pauseModal.classList.add("hidden");
-  el.endingScreen.classList.add("hidden");
-  el.gameScreen.classList.remove("hidden");
-
-  toggleShopDrawer(false);
-  showKingdomView();
-  showBanner("새로운 여행이 시작되었어요! 루메리아의 빛을 찾아보세요.");
-}
-
-/* =========================
-   이벤트 바인딩 & 초기화
-========================= */
-
-function bindEvents() {
-  el.startButton.addEventListener("click", startGame);
-  el.guideButton.addEventListener("click", () => openInfoModal("guide"));
-  el.hintButton.addEventListener("click", () => openInfoModal("hint"));
-
-  el.guideModal.querySelector(".modal-close").addEventListener("click", () => {
-    el.guideModal.classList.add("hidden");
-  });
-  el.guideModal.querySelector(".modal-backdrop").addEventListener("click", () => {
-    el.guideModal.classList.add("hidden");
-  });
-
-  // 왕국 뷰 <-> 퍼즐 뷰 전환
-  el.btnGoExplore.addEventListener("click", () => {
-    SFX.click();
-    showPuzzleView();
-    if (state.level <= 10) {
-      showBanner("새로운 바다를 탐험해 볼까요?");
-    }
-  });
-
-  el.btnToggleShop.addEventListener("click", () => toggleShopDrawer());
-
-  el.btnBackKingdom.addEventListener("click", () => {
-    SFX.click();
-    showKingdomView();
-  });
-
-  el.btnReturnKingdomAfter.addEventListener("click", () => {
-    SFX.click();
-    showKingdomView();
-  });
-
-  el.btnNextPuzzle.addEventListener("click", () => {
-    SFX.click();
-    showPuzzleView();
-  });
-
-  el.pauseButton.addEventListener("click", () => setPaused(true));
-  el.resumeButton.addEventListener("click", () => setPaused(false));
-
-  el.muteButton.addEventListener("click", () => {
-    state.muted = !state.muted;
-    saveState();
-    renderHeader();
-  });
-
-  el.restartButton.addEventListener("click", () => {
-    SFX.click();
-    el.resetModal.classList.remove("hidden");
-  });
-  el.cancelReset.addEventListener("click", () => el.resetModal.classList.add("hidden"));
-  el.resetModal.querySelector(".modal-backdrop").addEventListener("click", () => {
-    el.resetModal.classList.add("hidden");
-  });
-  el.confirmReset.addEventListener("click", resetGame);
-  el.failRetryButton.addEventListener("click", resetGame);
-
-  el.endingBackKingdom.addEventListener("click", () => {
-    SFX.click();
-    el.endingScreen.classList.add("hidden");
-    el.gameScreen.classList.remove("hidden");
-    showKingdomView();
-    toggleShopDrawer(true);
-  });
-
-  el.endingRestart.addEventListener("click", () => {
-    SFX.click();
-    el.resetModal.classList.remove("hidden");
-  });
-
-  document.addEventListener("keydown", (e) => {
-    if (e.key === "Escape") {
-      el.guideModal.classList.add("hidden");
-      el.resetModal.classList.add("hidden");
-    }
-    if ((e.key === "p" || e.key === "P") && !el.gameScreen.classList.contains("hidden")) {
-      if (!el.resetModal.classList.contains("hidden") || !el.failModal.classList.contains("hidden")) return;
-      setPaused(!isPaused);
-    }
-  });
-
-  document.addEventListener("visibilitychange", () => {
-    if (document.hidden && !el.gameScreen.classList.contains("hidden") && !isPaused) {
-      setPaused(true);
-    }
+if (el.btnToggleShop && el.shopDrawer) {
+  el.btnToggleShop.addEventListener("click", () => {
+    renderShopDrawer();
+    el.shopDrawer.classList.toggle("hidden");
   });
 }
+if (el.btnCloseShop && el.shopDrawer) {
+  el.btnCloseShop.addEventListener("click", () => el.shopDrawer.classList.add("hidden"));
+}
 
-function init() {
-  loadState();
-  bindEvents();
-
-  if (state.level > 1 || state.turnsUsed > 0 || state.purchasedItems.length > 0) {
-    el.startButtonLabel.textContent = "여행 이어하기";
-    el.startWelcomeNote.textContent = `이전 모험 기록(LEVEL ${Math.min(state.level, 10)} · 진주 ${state.coins}개)이 저장되어 있어요.`;
+el.btnGoExplore.addEventListener("click", () => {
+  if (state.completedLevels.length >= STAGE_CONFIGS.length) {
+    showScreen("ending");
+  } else {
+    switchView("puzzle");
   }
+});
 
-  renderHeader();
+el.btnRestartLevel1?.addEventListener("click", () => {
+  playTone(523.25, 0.08, "sine", 0.05);
+  state = { ...defaultState, ownedDecor: [], completedLevels: [] };
+  hasActiveStageSession = false;
+  activeStageLevel = null;
+  saveState();
+  updateKingdomUI();
+  setBanner("1단계부터 다시 시작할 준비가 되었어요! 바다 탐험을 떠나보세요.");
+});
+
+el.btnBackKingdom.addEventListener("click", () => switchView("kingdom"));
+el.btnReturnKingdomAfter.addEventListener("click", () => switchView("kingdom"));
+
+el.btnNextPuzzle.addEventListener("click", () => {
+  if (state.completedLevels.length >= STAGE_CONFIGS.length) {
+    showScreen("ending");
+  } else {
+    initMatchStage();
+  }
+});
+
+el.pauseButton.addEventListener("click", () => {
+  isPaused = true;
+  clearAutoHint();
+  openModal(el.pauseModal);
+});
+
+el.resumeButton?.addEventListener("click", () => {
+  playTone(587.33, 0.1, "sine", 0.05);
+  isPaused = false;
+  closeModal(el.pauseModal);
+  scheduleAutoHint();
+});
+
+el.pauseKingdomButton?.addEventListener("click", () => {
+  playTone(523.25, 0.08, "sine", 0.05);
+  isPaused = false;
+  isLocked = false;
+  closeModal(el.pauseModal);
+  switchView("kingdom");
+});
+
+el.muteButton.addEventListener("click", () => {
+  state.soundOn = !state.soundOn;
+  saveState();
+  updateHeaderUI();
+});
+
+el.restartButton.addEventListener("click", () => openModal(el.resetModal));
+el.cancelReset.addEventListener("click", () => closeModal(el.resetModal));
+el.confirmReset.addEventListener("click", () => {
+  state = { ...defaultState, ownedDecor: [], completedLevels: [] };
+  saveState();
+  closeModal(el.resetModal);
+  switchView("kingdom");
+  setBanner("새로운 여행을 시작합니다! 첫 번째 탐험을 떠나보세요.");
+});
+
+el.failRetryButton.addEventListener("click", () => {
+  state = { ...defaultState, ownedDecor: [], completedLevels: [] };
+  saveState();
+  closeModal(el.failModal);
+  switchView("puzzle");
+});
+
+el.endingBackKingdom.addEventListener("click", () => {
+  showScreen("game");
+  switchView("kingdom");
+});
+
+el.endingRestart.addEventListener("click", () => {
+  state = { ...defaultState, ownedDecor: [], completedLevels: [] };
+  saveState();
+  showScreen("game");
+  switchView("kingdom");
+});
+
+document.querySelectorAll(".modal .modal-backdrop, .modal .modal-close").forEach((node) => {
+  node.addEventListener("click", (e) => {
+    const modal = e.target.closest(".modal");
+    if (modal === el.pauseModal) isPaused = false;
+    closeModal(modal);
+    scheduleAutoHint();
+  });
+});
+
+document.addEventListener("keydown", (e) => {
+  if (e.key === "Escape") {
+    document.querySelectorAll(".modal:not(.hidden)").forEach((m) => {
+      if (m === el.pauseModal) isPaused = false;
+      closeModal(m);
+    });
+    scheduleAutoHint();
+  } else if ((e.key === "p" || e.key === "P") && !el.gameScreen.classList.contains("hidden")) {
+    if (el.pauseModal.classList.contains("hidden")) {
+      isPaused = true;
+      clearAutoHint();
+      openModal(el.pauseModal);
+    } else {
+      isPaused = false;
+      closeModal(el.pauseModal);
+      scheduleAutoHint();
+    }
+  }
+});
+
+/* 초기 진입 */
+if (state.level > 1 || state.coins > 0 || state.ownedDecor.length > 0) {
+  el.startButtonLabel.textContent = "이어서 여행하기";
 }
-
-init();
+showScreen("start");
