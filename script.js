@@ -60,6 +60,11 @@ let isLocked = false;
 let isPaused = false;
 let hintTimer = null;
 
+let hasActiveStageSession = false;
+let activeStageLevel = null;
+let lastPurchasedDecorId = null;
+let newlyBoughtTimer = null;
+
 let stageState = {
   movesLeft: 16,
   score: 0,
@@ -104,8 +109,6 @@ const el = {
   dotArea3: document.getElementById("dot-area-3"),
   passiveBuffText: document.getElementById("passive-buff-text"),
   ownedCount: document.getElementById("owned-count"),
-  btnGoExplore: document.getElementById("btn-go-explore"),
-  exploreCtaLabel: document.getElementById("explore-cta-label"),
 
   shopDrawer: document.getElementById("shop-drawer"),
   shopList: document.getElementById("shop-list"),
@@ -166,6 +169,7 @@ const el = {
 
   resetModal: document.getElementById("reset-modal"),
   cancelReset: document.getElementById("cancel-reset"),
+  retryCurrentLevel: document.getElementById("retry-current-level"),
   confirmReset: document.getElementById("confirm-reset")
 };
 
@@ -331,6 +335,7 @@ function renderShopDrawer() {
       if (owned || state.coins < item.cost) return;
       state.coins -= item.cost;
       state.ownedDecor.push(item.id);
+      lastPurchasedDecorId = item.id;
       saveState();
       playTone(587.33, 0.14, "sine", 0.07);
       setTimeout(() => playTone(880, 0.24, "triangle", 0.08), 110);
@@ -378,6 +383,46 @@ function updateKingdomUI() {
     el.exploreCtaLabel.textContent = "✨ 엔딩 광장 보기";
   } else {
     el.exploreCtaLabel.textContent = `🧭 바다 탐험 떠나기 (LEVEL ${state.level})`;
+  }
+
+  if (el.kingdomStage) {
+    const boughtIdToHighlight = lastPurchasedDecorId;
+    if (newlyBoughtTimer) {
+      clearTimeout(newlyBoughtTimer);
+      newlyBoughtTimer = null;
+    }
+
+    el.kingdomStage.querySelectorAll(".decor-prop").forEach((prop) => {
+      const decorId = prop.dataset.decor;
+      const isOwned = state.ownedDecor.includes(decorId);
+      prop.classList.toggle("is-placed", isOwned);
+      prop.classList.remove("is-newly-bought");
+
+      const parentZone = prop.closest(".zone");
+      if (parentZone) parentZone.classList.remove("zone-newly-bought");
+
+      if (boughtIdToHighlight && decorId === boughtIdToHighlight) {
+        prop.classList.add("is-placed");
+        void prop.offsetWidth;
+        prop.classList.add("is-newly-bought");
+        if (parentZone) {
+          void parentZone.offsetWidth;
+          parentZone.classList.add("zone-newly-bought");
+        }
+      }
+    });
+
+    if (boughtIdToHighlight) {
+      lastPurchasedDecorId = null;
+      newlyBoughtTimer = setTimeout(() => {
+        el.kingdomStage?.querySelectorAll(".decor-prop.is-newly-bought").forEach((n) => {
+          n.classList.remove("is-newly-bought");
+        });
+        el.kingdomStage?.querySelectorAll(".zone.zone-newly-bought").forEach((z) => {
+          z.classList.remove("zone-newly-bought");
+        });
+      }, 1500);
+    }
   }
 }
 
@@ -587,6 +632,9 @@ async function playReadyStartSequence(cfg) {
 
 function initMatchStage() {
   clearAutoHint();
+  hasActiveStageSession = true;
+  activeStageLevel = state.level;
+
   const area = getCurrentArea();
   const cfg = STAGE_CONFIGS[state.level - 1] || STAGE_CONFIGS[0];
   const indexInArea = area.levels.indexOf(state.level) + 1;
@@ -1265,6 +1313,7 @@ el.btnRestartLevel1?.addEventListener("click", () => {
   state = { ...defaultState, ownedDecor: [], completedLevels: [] };
   hasActiveStageSession = false;
   activeStageLevel = null;
+  lastPurchasedDecorId = null;
   saveState();
   updateKingdomUI();
   setBanner("1단계부터 다시 시작할 준비가 되었어요! 바다 탐험을 떠나보세요.");
@@ -1310,16 +1359,36 @@ el.muteButton.addEventListener("click", () => {
 
 el.restartButton.addEventListener("click", () => openModal(el.resetModal));
 el.cancelReset.addEventListener("click", () => closeModal(el.resetModal));
+
+el.retryCurrentLevel?.addEventListener("click", () => {
+  playTone(587.33, 0.1, "sine", 0.06);
+  isPaused = false;
+  isLocked = false;
+  closeModal(el.resetModal);
+  showScreen("game");
+  el.gameScreen.classList.add("in-puzzle");
+  el.kingdomView.classList.add("hidden");
+  el.puzzleView.classList.remove("hidden");
+  initMatchStage();
+  setBanner(`LEVEL ${state.level} 현재 판을 다시 시작합니다!`);
+});
+
 el.confirmReset.addEventListener("click", () => {
   state = { ...defaultState, ownedDecor: [], completedLevels: [] };
+  hasActiveStageSession = false;
+  activeStageLevel = null;
+  lastPurchasedDecorId = null;
   saveState();
   closeModal(el.resetModal);
   switchView("kingdom");
-  setBanner("새로운 여행을 시작합니다! 첫 번째 탐험을 떠나보세요.");
+  setBanner("1단계부터 새로운 여행을 시작합니다! 첫 번째 탐험을 떠나보세요.");
 });
 
 el.failRetryButton.addEventListener("click", () => {
   state = { ...defaultState, ownedDecor: [], completedLevels: [] };
+  hasActiveStageSession = false;
+  activeStageLevel = null;
+  lastPurchasedDecorId = null;
   saveState();
   closeModal(el.failModal);
   switchView("puzzle");
@@ -1332,6 +1401,9 @@ el.endingBackKingdom.addEventListener("click", () => {
 
 el.endingRestart.addEventListener("click", () => {
   state = { ...defaultState, ownedDecor: [], completedLevels: [] };
+  hasActiveStageSession = false;
+  activeStageLevel = null;
+  lastPurchasedDecorId = null;
   saveState();
   showScreen("game");
   switchView("kingdom");

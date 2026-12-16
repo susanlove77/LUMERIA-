@@ -99,21 +99,47 @@
 
             <div class="zone zone-palace" data-zone="palace">
               <div class="light-pearl" id="light-pearl" title="빛의 진주"></div>
+              <div class="zone-slots-row">
+                <div class="decor-prop" data-decor="fountain" aria-hidden="true">
+                  <img src="assets/item_fountain.png" alt="">
+                </div>
+              </div>
               <span class="zone-label">진주의 궁전</span>
             </div>
 
             <div class="zone zone-garden" data-zone="garden">
               <div class="zone-glow"></div>
+              <div class="zone-slots-row">
+                <div class="decor-prop" data-decor="coral" aria-hidden="true">
+                  <img src="assets/item_coral.png" alt="">
+                </div>
+                <div class="decor-prop" data-decor="flower" aria-hidden="true">
+                  <img src="assets/item_flower.png" alt="">
+                </div>
+              </div>
               <span class="zone-label">산호 정원</span>
             </div>
 
             <div class="zone zone-street" data-zone="street">
               <div class="zone-glow"></div>
+              <div class="zone-slots-row">
+                <div class="decor-prop" data-decor="jellyfish" aria-hidden="true">
+                  <img src="assets/item_jellyfish.png" alt="">
+                </div>
+                <div class="decor-prop" data-decor="crystal" aria-hidden="true">
+                  <img src="assets/item_crystal.png" alt="">
+                </div>
+              </div>
               <span class="zone-label">별빛 거리</span>
             </div>
 
             <div class="zone zone-plaza" data-zone="plaza">
               <div class="zone-glow"></div>
+              <div class="zone-slots-row">
+                <div class="decor-prop" data-decor="pearl_obj" aria-hidden="true">
+                  <img src="assets/item_pearl_obj.png" alt="">
+                </div>
+              </div>
               <span class="zone-label">진주 광장</span>
             </div>
           </div>
@@ -308,14 +334,15 @@
       <section class="modal-panel reset-panel">
         <div class="reset-decoration">✧ ◇ ✧</div>
         <p class="modal-eyebrow">A NEW JOURNEY AWAITS</p>
-        <h2 id="reset-title">다시 여행을 떠날까요?</h2>
+        <h2 id="reset-title">어떻게 다시 시작할까요?</h2>
         <p class="reset-description">
-          지금까지의 탐험과 장식을 초기화하고<br>
-          처음부터 새로운 모험을 시작합니다.
+          지금 단계를 유지한 채 현재 판만 다시 도전하거나,<br>
+          1단계부터 모든 기록과 장식을 초기화할 수 있습니다.
         </p>
         <div class="reset-buttons">
-          <button id="cancel-reset" class="cancel-reset">계속 탐험하기</button>
-          <button id="confirm-reset" class="confirm-reset">새로 시작하기</button>
+          <button type="button" id="cancel-reset" class="cancel-reset">계속 탐험하기</button>
+          <button type="button" id="retry-current-level" class="retry-level-btn">현재 판 다시 하기</button>
+          <button type="button" id="confirm-reset" class="confirm-reset">1단계부터 새로 시작</button>
         </div>
       </section>
     </div>
