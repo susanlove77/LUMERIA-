@@ -1,0 +1,352 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="theme-color" content="#061826">
+  <title>LUMERIA | The Little Kingdom Beneath the Sea</title>
+  <link rel="stylesheet" href="style.css">
+  <script src="script.js" defer></script>
+</head>
+<body>
+  <main id="app">
+
+    <!-- SCREEN 01. 시작 화면 -->
+    <section id="start-screen" class="screen">
+      <div class="start-vignette" aria-hidden="true"></div>
+      <h1 class="sr-only">LUMERIA — The Little Kingdom Beneath the Sea</h1>
+
+      <div class="title-content">
+        <p class="sr-only" id="start-welcome-note"></p>
+
+        <button id="start-button" class="primary-button">
+          <span id="start-button-label">여행 시작하기</span>
+          <span class="button-arrow">→</span>
+        </button>
+
+        <button id="guide-button" class="guide-pill">
+          <span class="guide-icon">♧</span>
+          <span>왕국 안내</span>
+        </button>
+
+        <button id="hint-button" class="guide-pill hint-pill">
+          <span class="guide-icon">✧</span>
+          <span>모험의 힌트</span>
+        </button>
+      </div>
+
+      <p class="bottom-caption">EXPLORE · COLLECT · RESTORE</p>
+    </section>
+
+    <!-- SCREEN 02. 메인 게임 화면 -->
+    <section id="game-screen" class="screen hidden">
+
+      <!-- 통일된 진주·골드 상단 바 -->
+      <header class="game-header">
+        <div class="brand-area">
+          <h1>LUMERIA</h1>
+          <span id="area-badge" class="area-badge">AREA 01 · 산호의 해변</span>
+        </div>
+
+        <div class="header-right">
+          <div class="game-info" aria-label="게임 상태">
+            <span class="info-pill">LEVEL <strong id="level">1</strong>/10</span>
+            <span class="info-pill">도전 기회 <strong id="turns-left">15</strong></span>
+            <span class="info-pill pearl-pill">✦ 진주 <strong id="coins">0</strong></span>
+          </div>
+
+          <div class="utility-controls">
+            <button id="pause-button" class="util-btn" aria-label="일시정지 (P)">⏸ 일시정지</button>
+            <button id="mute-button" class="util-btn" aria-pressed="false">🔊 소리 켬</button>
+            <button id="restart-button" class="util-btn danger-btn">↺ 초기화</button>
+          </div>
+        </div>
+      </header>
+
+      <div id="status-banner" class="status-banner" role="status" aria-live="polite">
+        왕국 구역의 빛나는 실루엣을 클릭해 장식을 배치하거나 바다 탐험을 떠나보세요!
+      </div>
+
+      <!-- VIEW A. 작은 해저 왕국 (깨끗한 배경 + 하단 듀얼 액션 바) -->
+      <div id="kingdom-view" class="single-view">
+        <section class="kingdom-section" aria-label="루메리아 해저 왕국">
+          <div class="kingdom-top-row">
+            <div class="kingdom-header-bar">
+              <div>
+                <h2>작은 해저 왕국</h2>
+                <p id="restoration-status" class="restoration-text">빛을 잃고 어두워진 왕국 (복원 0/3)</p>
+              </div>
+              <div class="restoration-dots" aria-label="지역 복원 단계">
+                <span class="dot" id="dot-area-1" title="AREA 01 산호 정원"></span>
+                <span class="dot" id="dot-area-2" title="AREA 02 별빛 거리"></span>
+                <span class="dot" id="dot-area-3" title="AREA 03 진주의 궁전"></span>
+              </div>
+            </div>
+
+            <div id="passive-buff-bar" class="passive-buff-bar">
+              <span>✨ 왕국 축복:</span>
+              <strong id="passive-buff-text">왕국 꾸미기에서 축복을 깨우세요</strong>
+            </div>
+          </div>
+
+          <div id="kingdom-stage" class="kingdom-stage stage-0">
+            <div class="kingdom-bg-art" aria-hidden="true"></div>
+            <div class="kingdom-dark-veil" aria-hidden="true"></div>
+            <div class="ocean-rays" aria-hidden="true"></div>
+            <div class="stage-bubbles" aria-hidden="true">
+              <span></span><span></span><span></span><span></span><span></span>
+            </div>
+
+            <div class="zone zone-palace" data-zone="palace">
+              <div class="light-pearl" id="light-pearl" title="빛의 진주"></div>
+              <div class="zone-slots-row">
+                <div class="decor-prop" data-decor="fountain" aria-hidden="true">
+                  <img src="assets/item_fountain.png" alt="">
+                </div>
+              </div>
+              <span class="zone-label">진주의 궁전</span>
+            </div>
+
+            <div class="zone zone-garden" data-zone="garden">
+              <div class="zone-glow"></div>
+              <div class="zone-slots-row">
+                <div class="decor-prop" data-decor="coral" aria-hidden="true">
+                  <img src="assets/item_coral.png" alt="">
+                </div>
+                <div class="decor-prop" data-decor="flower" aria-hidden="true">
+                  <img src="assets/item_flower.png" alt="">
+                </div>
+              </div>
+              <span class="zone-label">산호 정원</span>
+            </div>
+
+            <div class="zone zone-street" data-zone="street">
+              <div class="zone-glow"></div>
+              <div class="zone-slots-row">
+                <div class="decor-prop" data-decor="jellyfish" aria-hidden="true">
+                  <img src="assets/item_jellyfish.png" alt="">
+                </div>
+                <div class="decor-prop" data-decor="crystal" aria-hidden="true">
+                  <img src="assets/item_crystal.png" alt="">
+                </div>
+              </div>
+              <span class="zone-label">별빛 거리</span>
+            </div>
+
+            <div class="zone zone-plaza" data-zone="plaza">
+              <div class="zone-glow"></div>
+              <div class="zone-slots-row">
+                <div class="decor-prop" data-decor="pearl_obj" aria-hidden="true">
+                  <img src="assets/item_pearl_obj.png" alt="">
+                </div>
+              </div>
+              <span class="zone-label">진주 광장</span>
+            </div>
+          </div>
+
+          <!-- 왕국 꾸미기 슬라이드 패널 (버튼 클릭 시에만 열림) -->
+          <div id="shop-drawer" class="shop-drawer hidden">
+            <div class="shop-header">
+              <div>
+                <h2>🐚 왕국 꾸미기 & 축복</h2>
+                <p>장식을 배치하면 왕국이 빛나고 탐험 영구 축복이 활성화됩니다.</p>
+              </div>
+              <button type="button" id="btn-close-shop" class="util-btn">닫기 ✕</button>
+            </div>
+            <div id="shop-list" class="shop-list"></div>
+          </div>
+
+          <div class="kingdom-bottom-hud">
+            <div class="kingdom-footer-bar">
+              <span>배치된 장식: <strong id="owned-count">0</strong> / 6</span>
+              <span class="hint-inline">※ 탐험을 클리어해 모은 진주로 왕국 축복을 활성화하세요!</span>
+            </div>
+
+          <div class="kingdom-main-actions">
+              <button type="button" id="btn-go-explore" class="primary-button kingdom-cta">
+                <span id="explore-cta-label">🧭 바다 탐험 떠나기 (LEVEL 1)</span>
+                <span class="button-arrow">→</span>
+              </button>
+              <button type="button" id="btn-toggle-shop" class="secondary-action-btn kingdom-shop-btn">
+                <span>🐚 왕국 꾸미기</span>
+                <span id="shop-afford-badge" class="shop-badge hidden">NEW</span>
+              </button>
+              <button type="button" id="btn-restart-level-1" class="secondary-action-btn kingdom-reset-btn">
+                <span>↺ 1단계부터 다시 시작</span>
+              </button>
+            </div>
+          </div>
+        </section>
+      </div>
+
+      <!-- VIEW B: 퍼즐 탐험 화면 (보드 안쪽은 유지, 상단 HUD 통합) -->
+      <section id="puzzle-view" class="single-view hidden" aria-label="바다 탐험 퍼즐">
+
+        <div class="puzzle-top-row">
+          <button type="button" id="btn-back-kingdom" class="crown-nav-btn" title="왕국으로 이동하기">
+            <span class="crown-icon" aria-hidden="true">👑</span>
+            <span>왕국 이동</span>
+          </button>
+
+          <div class="puzzle-external-ribbon">
+            <span id="question-number" class="ribbon-chip gold">STAGE 01 · 6×6</span>
+            <strong id="stage-title" class="ribbon-title">AREA 01. 산호의 해변</strong>
+            <span id="difficulty-chip" class="difficulty-chip easy sr-only">쉬움 (1/3)</span>
+            <span id="stage-description" class="ribbon-rule sr-only">4연결 ⚡ · 5연결 💣</span>
+          </div>
+        </div>
+
+        <div class="puzzle-card">
+          <!-- 3단계 별빛 점수 게이지 -->
+          <div class="arch-star-gauge" aria-label="목표 점수 진행도">
+            <div class="star-track">
+              <div id="match-progress-fill" class="star-fill" style="width: 0%"></div>
+            </div>
+            <div class="star-markers" aria-hidden="true">
+              <span class="star-node" id="star-1">★</span>
+              <span class="star-node" id="star-2">★</span>
+              <span class="star-node" id="star-3">★</span>
+            </div>
+            <span class="star-score-sub"><span id="match-score">0</span>/<span id="match-target-score">300</span></span>
+          </div>
+
+          <!-- 통합형 상단 HUD: 좌측 남은 이동 + 우측 단일 수집 미션 -->
+          <div class="match-hud">
+            <div id="moves-emblem" class="moves-emblem" aria-label="남은 이동 횟수">
+              <span class="emblem-sub">MOVES</span>
+              <strong id="match-moves">16</strong>
+            </div>
+
+            <div id="match-collect-box" class="collect-showcase" aria-label="수집 미션">
+              <div class="collect-icon-wrap">
+                <img id="collect-target-img" src="assets/item_pearl_obj.png" alt="" class="collect-hero-img">
+                <span id="match-collect-value" class="collect-badge">15</span>
+              </div>
+              <span id="match-collect-label" class="collect-caption">남은 진주</span>
+            </div>
+          </div>
+
+          <!-- 중앙: 도려낸 오토 타일링 보드 + 광선 레이어 + 기믹 안내 -->
+          <div id="puzzle-area" class="match-board-wrapper">
+            <div id="ready-start-banner" class="ready-start-overlay hidden" aria-live="polite">
+              <span id="ready-start-text">READY</span>
+              <small id="ready-gimmick-tip" class="ready-gimmick-tip hidden"></small>
+            </div>
+            <div id="beam-layer" class="beam-layer" aria-hidden="true"></div>
+            <div id="match-board" class="match-board" role="grid" aria-label="3매치 보석 퍼즐판"></div>
+          </div>
+
+          <p id="feedback" role="status" aria-live="polite"></p>
+
+          <div id="post-answer-actions" class="post-answer-actions hidden">
+            <button type="button" id="btn-return-kingdom-after" class="secondary-action-btn return-kingdom-btn">
+              🏰 왕국으로 돌아가기
+            </button>
+            <button type="button" id="btn-next-puzzle" class="primary-button next-puzzle-btn">
+              <span id="next-puzzle-label">다음 레벨 (LEVEL 2)</span>
+              <span>→</span>
+            </button>
+          </div>
+        </div>
+      </section>
+
+    </section>
+
+    <!-- SCREEN 03. 엔딩 화면 -->
+    <section id="ending-screen" class="screen hidden">
+      <div class="ending-card">
+        <div class="ending-pearl-aura" aria-hidden="true">
+          <div class="ending-pearl"></div>
+        </div>
+        <p class="subtitle">✦ THE END — LUMERIA ✦</p>
+        <h1>루메리아의 빛이 다시 깨어났어요!</h1>
+        <p class="ending-message">
+          "오랜 시간 잠들어 있던 빛이 다시 깨어났어요."<br>
+          "당신 덕분에 루메리아 왕국이 다시 빛나기 시작했습니다."
+        </p>
+
+        <div class="ending-stats">
+          <div class="stat-box"><span>최종 보유 진주</span><strong id="ending-pearls">0</strong></div>
+          <div class="stat-box"><span>배치한 장식</span><strong id="ending-decor">0 / 6</strong></div>
+          <div class="stat-box"><span>남은 도전 기회</span><strong id="ending-turns">15 / 15</strong></div>
+        </div>
+
+        <div class="ending-actions">
+          <button id="ending-back-kingdom" class="cancel-reset">왕국으로 돌아가 꾸미기</button>
+          <button id="ending-restart" class="primary-button">
+            <span>다시 시작하기</span>
+            <span class="button-arrow">→</span>
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <!-- 모달 1: 왕국 안내 / 모험의 힌트 -->
+    <div id="guide-modal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="modal-title">
+      <div class="modal-backdrop"></div>
+      <section class="modal-panel">
+        <button class="modal-close" aria-label="닫기">×</button>
+        <p class="modal-eyebrow" id="modal-eyebrow">WELCOME TO LUMERIA</p>
+        <h2 id="modal-title">왕국 안내</h2>
+        <p class="modal-intro" id="modal-intro">루메리아 왕국에서 펼쳐질 모험을 소개합니다.</p>
+        <div id="modal-content" class="modal-content"></div>
+      </section>
+    </div>
+
+    <!-- 모달 2: 일시정지 -->
+    <div id="pause-modal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="pause-title">
+      <div class="modal-backdrop"></div>
+      <section class="modal-panel reset-panel">
+        <div class="reset-decoration">✧ ⏸ ✧</div>
+        <p class="modal-eyebrow">PAUSED</p>
+        <h2 id="pause-title">잠시 쉬어갈까요?</h2>
+        <p class="reset-description">
+          루메리아의 바다가 잠시 고요해졌습니다.<br>
+          준비가 되면 언제든 다시 빛을 찾아 떠나보세요.
+        </p>
+        <div class="reset-buttons">
+          <button id="resume-button" class="confirm-reset">탐험 재개 (P)</button>
+          <button id="pause-kingdom-button" type="button" class="cancel-reset">🏰 왕국으로 이동</button>
+        </div>
+      </section>
+    </div>
+
+    <!-- 모달 3: 탐험 실패 -->
+    <div id="fail-modal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="fail-title">
+      <div class="modal-backdrop"></div>
+      <section class="modal-panel reset-panel">
+        <div class="reset-decoration">✧ ◇ ✧</div>
+        <p class="modal-eyebrow">THE LIGHT FADED</p>
+        <h2 id="fail-title">바다의 빛이 잠시 흩어졌어요</h2>
+        <p class="reset-description">
+          주어진 탐험 기회를 모두 사용했습니다.<br>
+          다시 도전해서 루메리아의 빛을 되찾아 볼까요?
+        </p>
+        <div class="reset-buttons">
+          <button id="fail-retry-button" class="confirm-reset">처음부터 다시 도전하기</button>
+        </div>
+      </section>
+    </div>
+
+    <!-- 모달 4: 게임 초기화 확인창 -->
+    <div id="reset-modal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="reset-title">
+      <div class="modal-backdrop"></div>
+      <section class="modal-panel reset-panel">
+        <div class="reset-decoration">✧ ◇ ✧</div>
+        <p class="modal-eyebrow">A NEW JOURNEY AWAITS</p>
+        <h2 id="reset-title">어떻게 다시 시작할까요?</h2>
+        <p class="reset-description">
+          지금 단계를 유지한 채 현재 판만 다시 도전하거나,<br>
+          1단계부터 모든 기록과 장식을 초기화할 수 있습니다.
+        </p>
+        <div class="reset-buttons">
+          <button type="button" id="cancel-reset" class="cancel-reset">계속 탐험하기</button>
+          <button type="button" id="retry-current-level" class="retry-level-btn">현재 판 다시 하기</button>
+          <button type="button" id="confirm-reset" class="confirm-reset">1단계부터 새로 시작</button>
+        </div>
+      </section>
+    </div>
+
+  </main>
+</body>
+</html>
